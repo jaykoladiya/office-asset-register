@@ -49,6 +49,12 @@ h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
 .find label{color:var(--muted);font-size:12px}
 .find input{width:120px}
 .find #findNo{width:90px}
+body.locked .tabs,body.locked .find,body.locked #btnAcct{display:none!important}
+.auth{max-width:440px;margin:40px auto;display:flex;flex-direction:column;gap:14px;width:100%}
+.auth h2{font-size:22px;margin:0}
+.auth p{margin:0}
+.auth .f{grid-template-columns:1fr;gap:4px}.auth .f>label{text-align:left}
+.auth .btn.primary{padding:11px 14px}
 .lbl-s{display:none}
 main{max-width:1280px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
 
@@ -143,9 +149,10 @@ dialog::backdrop{background:rgba(10,14,22,.55)}
   .f{grid-template-columns:1fr;gap:3px} .f>label{text-align:left} .f.tall>label{padding-top:0}
   .lbl-l{display:none} .lbl-s{display:inline}
   .top{padding:8px 12px;gap:8px}
-  .brand{font-size:16px;flex:1 1 100%}
+  .brand{font-size:16px;flex:1 1 auto;order:0}
+  #btnAcct{position:absolute;top:6px;right:12px;padding:5px 10px;font-size:13px;max-width:45%;overflow:hidden;text-overflow:ellipsis}
   .find{margin-left:0;flex:1 1 100%;min-width:0} .find form{flex:1;flex-wrap:nowrap;min-width:0} .find #findNo{flex:1;width:0;min-width:60px}
-  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
   .tabs a{text-align:center;padding:11px 2px;font-size:12px;border-radius:8px}
   main{padding:12px 12px 84px;gap:12px}
   #toast{bottom:76px}
@@ -198,16 +205,16 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
 <header class="top">
   <div class="brand">Office Asset Register</div>
   <nav class="tabs" id="tabs">
-    <a href="#dashboard" data-view="dashboard">Dashboard</a><a href="#assets" data-view="assets">Assets</a><a href="#people" data-view="people"><span class="lbl-l">Who has what</span><span class="lbl-s">People</span></a><a href="#audit" data-view="audit"><span class="lbl-l">Monthly audit</span><span class="lbl-s">Audit</span></a><a href="#masters" data-view="masters">Masters</a>
+    <a href="#dashboard" data-view="dashboard">Dashboard</a><a href="#assets" data-view="assets">Assets</a><a href="#people" data-view="people"><span class="lbl-l">Who has what</span><span class="lbl-s">People</span></a><a href="#audit" data-view="audit"><span class="lbl-l">Monthly audit</span><span class="lbl-s">Audit</span></a><a href="#masters" data-view="masters">Masters</a><a href="#users" data-view="users" id="tabUsers" hidden>Users</a>
   </nav>
   <div class="find">
-    <input id="whoami" placeholder="Your name" aria-label="Your name" hidden style="width:130px">
     <button class="btn primary" type="button" data-act="bulk" id="btnBulk">Assign / return</button>
     <form class="bar" id="findForm">
       <label for="findNo" class="lbl-l">Find by Asset No</label>
       <input id="findNo" class="num" inputmode="numeric" placeholder="Asset No" autocomplete="off">
       <button class="btn" type="submit">Open</button>
     </form>
+    <button class="btn" type="button" id="btnAcct" data-act="account" hidden></button>
   </div>
 </header>
 <main id="main"><p class="note">Loading the asset register…</p></main>
@@ -292,6 +299,21 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
   </form>
 </dialog>
 
+<dialog id="acct" class="small" aria-labelledby="acctTitle">
+  <form id="acctForm" autocomplete="off">
+    <div class="dh"><h2 id="acctTitle">Your account</h2><button type="button" class="btn" data-act="closeAcct">Close</button></div>
+    <div class="db">
+      <p id="acctWho" style="margin:0"></p>
+      <h3 style="font-size:15px;margin:0">Change password</h3>
+      <div class="f"><label for="pw_old">Current password</label><input id="pw_old" type="password" autocomplete="current-password"></div>
+      <div class="f"><label for="pw_new">New password</label><input id="pw_new" type="password" autocomplete="new-password" minlength="6"></div>
+      <div class="f"><label for="pw_new2">New password again</label><input id="pw_new2" type="password" autocomplete="new-password"></div>
+      <span class="note" id="acctMsg"></span>
+    </div>
+    <div class="df"><button type="submit" class="btn primary">Change password</button><button type="button" class="btn danger" data-act="logout">Sign out</button></div>
+  </form>
+</dialog>
+
 <datalist id="l_vendor"></datalist><datalist id="l_cat"></datalist><datalist id="l_make"></datalist><datalist id="l_model"></datalist><datalist id="l_emp"></datalist><datalist id="l_dept"></datalist>
 <input type="file" id="xlsPick" accept=".xls,.xlsx,.csv" hidden>
 <div id="toast" role="status"></div>
@@ -306,14 +328,14 @@ const RES = {ok:'Found', damaged:'Damaged', missing:'Missing'};
 const RESPILL = {ok:'ok', damaged:'warn', missing:'bad'};
 const MK = {employees:'emp', departments:'dept', categories:'cat', vendors:'vendor', makes:'make'};
 const MNAME = {employees:'Employee', departments:'Department', categories:'Category', vendors:'Vendor', makes:'Make'};
-const VIEWS = ['dashboard', 'assets', 'people', 'audit', 'masters'];
+const VIEWS = ['dashboard', 'assets', 'people', 'audit', 'masters', 'users'];
 
-let me = null, canWrite = true, canUpload = false, canDownload = false, Store = null, M = {employees:[], departments:[], categories:[], vendors:[], makes:[]};
+let me = null, canWrite = true, canUpload = false, canDownload = false, canDelete = false, isAdmin = false, account = null, Store = null, M = {employees:[], departments:[], categories:[], vendors:[], makes:[]};
 const S = {
   assets: new Map(), audits: new Map(), masters: null, loaded: false, slow: false, err: '',
   view: 'dashboard', q: '', fStatus: '', fCat: '', fDept: '', sort: 'no', dir: 1, sel: new Set(),
   pq: '', month: ymOf(new Date()), aDept: '', aPending: false, aq: '', mq: '',
-  editing: null, importing: null, bulk: null, names: {}
+  editing: null, importing: null, bulk: null, names: {}, users: null, locked: false
 };
 
 /* ---------- helpers ---------- */
@@ -373,8 +395,9 @@ function claudeStore(){
     async start(onData, onErr){
       const C = window.claude, use = n => (C && C.use) ? C.use(n).catch(() => null) : Promise.resolve(null);
       [db, user, files, downloads] = await Promise.all(['db', 'user', 'assets', 'downloads'].map(use));
-      const caps = {me: null, canWrite: true, canUpload: !!files, canDownload: !!downloads};
+      const caps = {me: null, canWrite: true, canUpload: !!files, canDownload: !!downloads, canDelete: true};
       if(user){ try { caps.me = await user.id(); } catch(e){} try { caps.canWrite = (await user.can('data.write')) !== false; } catch(e){} }
+      caps.canDelete = caps.canWrite;
       if(!db) throw {message: 'The register cannot be opened in this view. Sign in to Claude and open the page again.'};
       let timer = setTimeout(() => onData({slow: true}), 10000);
       const done = () => { if(timer){ clearTimeout(timer); timer = 0; onData({slow: false}); } };
@@ -398,16 +421,30 @@ function claudeStore(){
   };
 }
 function gasStore(){
-  const call = (fn, ...a) => new Promise((res, rej) => google.script.run.withSuccessHandler(r => res(r ? JSON.parse(r) : null)).withFailureHandler(e => rej({code: 'gas', message: (e && e.message) || String(e)}))[fn](...a));
+  let token = ''; try { token = localStorage.getItem('assetPortalToken') || ''; } catch(e){}
+  const setToken = t => { token = t || ''; try { t ? localStorage.setItem('assetPortalToken', t) : localStorage.removeItem('assetPortalToken'); } catch(e){} };
+  const raw = (fn, ...a) => new Promise((res, rej) => google.script.run.withSuccessHandler(r => res(r ? JSON.parse(r) : null)).withFailureHandler(e => rej({code: 'gas', message: String((e && e.message) || e).replace(/^(Exception|Error):\s*/, '')}))[fn](...a));
+  let relogin = null;
+  const call = (fn, ...a) => raw(fn, token, ...a).catch(e => {
+    if(!/AUTH:/.test(e.message)) throw e;
+    if(!relogin) relogin = authGate('login', e.message.replace(/^.*AUTH:\s*/, '')).then(r => { setToken(r.token); account = r.user; applyCaps(capsFor(account)); relogin = null; });
+    return relogin.then(() => call(fn, ...a));
+  });
   let onD, seq = 0;
   const w = p => { seq++; return p.finally(() => { seq++; }); };
   const refresh = async () => { const s = seq, d = await call('apiGetAll'); if(s === seq) onD({assets: d.assets, audits: d.audits, masters: d.masters}); return d; };
-  return {kind: 'gas', refresh,
+  return {kind: 'gas', refresh, call, raw, setToken, token: () => token,
     async start(onData){
-      onD = onData; const d = await refresh();
-      setInterval(() => { if(!document.hidden) refresh().catch(() => {}); }, 25000);
-      let name = d.me || ''; if(!name){ try { name = localStorage.getItem('assetPortalName') || ''; } catch(e){} }
-      return {me: name, needName: !d.me, canWrite: true, canUpload: true, canDownload: true};
+      onD = onData;
+      let st = await raw('apiAuthStatus', token);
+      while(!st.user){
+        const r = await authGate(st.ready ? 'login' : 'setup');
+        if(r.token){ setToken(r.token); st = {ready: true, user: r.user}; } else st = await raw('apiAuthStatus', token);
+      }
+      account = st.user;
+      await refresh();
+      setInterval(() => { if(!document.hidden && !S.locked) refresh().catch(() => {}); }, 25000);
+      return capsFor(account);
     },
     putAssets: (arr, prog) => w(call('apiSaveAssets', JSON.stringify(arr))).then(() => { prog && prog(arr.length); }),
     delAsset: no => w(call('apiDeleteAsset', String(no))),
@@ -422,6 +459,45 @@ function gasStore(){
     download: async (filename, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type: 'text/csv'})); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); }
   };
 }
+const capsFor = a => ({me: a.name, canWrite: a.role !== 'viewer', canUpload: a.role !== 'viewer', canDownload: true, canDelete: a.role === 'admin', isAdmin: a.role === 'admin'});
+function applyCaps(caps){
+  ({me, canWrite, canUpload, canDownload} = caps); canDelete = !!caps.canDelete; isAdmin = !!caps.isAdmin;
+  if(account){ const b = $('#btnAcct'); b.hidden = false; b.textContent = account.name; }
+  $('#tabUsers').hidden = !isAdmin; $('#btnBulk').hidden = !canWrite;
+  if(S.view === 'users' && !isAdmin) route('dashboard');
+}
+/* sign-in screen: resolves with {token, user} after a good sign-in, or {} when the person presses Check again */
+function authGate(mode, msg){
+  S.locked = true; document.body.classList.add('locked');
+  ['#dlg', '#bulk', '#ask', '#acct'].forEach(d => { if($(d).open) $(d).close(); });
+  const main = $('#main');
+  main.innerHTML = mode === 'setup'
+    ? `<div class="card auth"><h2>Set up the first admin</h2>
+       <p>Nobody can sign in yet. Open the Google Sheet behind this portal, go to the <b>Users</b> tab and fill one row:</p>
+       <div class="tablewrap"><table><thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Active</th><th>New Password</th></tr></thead><tbody><tr><td class="num">admin</td><td>Your name</td><td>admin</td><td>yes</td><td class="num">a password</td></tr></tbody></table></div>
+       <p class="note">The password is stored as a secure hash and cleared from the sheet the moment the portal next opens.</p>
+       <button class="btn primary" type="button" id="authRecheck">I have added it, check again</button></div>`
+    : `<form class="card auth" id="authForm"><h2>Sign in</h2>${msg ? `<p class="note">${esc(msg)}</p>` : ''}
+       <div class="f"><label for="lg_user">Username</label><input id="lg_user" autocomplete="username" autocapitalize="off" autocorrect="off" spellcheck="false" required></div>
+       <div class="f"><label for="lg_pw">Password</label><input id="lg_pw" type="password" autocomplete="current-password" required></div>
+       <span class="note" id="lg_msg"></span>
+       <button class="btn primary" id="lg_go">Sign in</button>
+       <p class="note" style="margin:0">Forgot your password? Ask your admin to reset it.</p></form>`;
+  return new Promise(res => {
+    const done = r => { S.locked = false; document.body.classList.remove('locked'); render.force = true; res(r); };
+    if(mode === 'setup'){ $('#authRecheck').onclick = () => done({}); return; }
+    try { const u = localStorage.getItem('assetPortalUser'); if(u) $('#lg_user').value = u; } catch(e){}
+    setTimeout(() => ($('#lg_user').value ? $('#lg_pw') : $('#lg_user')).focus(), 30);
+    $('#authForm').onsubmit = async e => {
+      e.preventDefault(); const b = $('#lg_go'); b.disabled = true; $('#lg_msg').textContent = 'Signing in…';
+      try {
+        const r = await Store.raw('apiLogin', $('#lg_user').value.trim(), $('#lg_pw').value);
+        try { localStorage.setItem('assetPortalUser', $('#lg_user').value.trim()); } catch(err){}
+        done(r);
+      } catch(err){ $('#lg_msg').textContent = err.message || 'Could not sign in.'; b.disabled = false; $('#lg_pw').select(); }
+    };
+  });
+}
 
 /* ---------- start ---------- */
 async function start(){
@@ -435,9 +511,8 @@ async function start(){
       if('slow' in d) S.slow = d.slow;
       schedule();
     }, e => { S.loaded = true; S.err = dbMsg(e); render(); });
-    ({me, canWrite, canUpload, canDownload} = caps);
-    if(caps.needName){ const i = $('#whoami'); i.hidden = false; i.value = me || ''; }
-    $('#btnBulk').hidden = !canWrite; schedule();
+    applyCaps(caps);
+    schedule();
   } catch(e){ S.err = e.message || dbMsg(e); S.loaded = true; render(); }
 }
 /* show the change on screen at once, then save it */
@@ -523,16 +598,17 @@ function ask(title, value, note, listId){
 }
 
 /* ---------- rendering ---------- */
-const VIEWFN = {dashboard: () => vDashboard(), assets: () => vAssets(), people: () => vPeople(), audit: () => vAudit(), masters: () => vMasters()};
+const VIEWFN = {dashboard: () => vDashboard(), assets: () => vAssets(), people: () => vPeople(), audit: () => vAudit(), masters: () => vMasters(), users: () => vUsers()};
 let pending = 0;
 function schedule(){ clearTimeout(pending); pending = setTimeout(render, 120); }
 function route(v){
   v = v || location.hash.replace('#', '');
-  S.view = VIEWS.includes(v) ? v : 'dashboard';
+  S.view = VIEWS.includes(v) && (v !== 'users' || isAdmin) ? v : 'dashboard';
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.view === S.view));
 }
 function go(v){ route(v); try { if(location.hash !== '#' + S.view) history.replaceState(null, '', '#' + S.view); } catch(e){} render.force = true; render(); }
 function render(){
+  if(S.locked) return;
   const main = $('#main'), ae = document.activeElement;
   // do not rebuild the page under someone who is typing; redraw when they leave the field
   if(ae && main.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.type !== 'checkbox' && !render.force){ render.wait = true; return; }
@@ -544,7 +620,7 @@ function render(){
   if(S.slow) h += `<div class="banner warn"><p>The register is taking long to answer. What you see may be out of date.</p></div>`;
   if(!S.loaded) h += '<p class="note">Loading the asset register…</p>';
   else if(!S.assets.size || S.importing) h += emptyState();
-  if(S.loaded && (S.assets.size || S.view === 'masters')) h += VIEWFN[S.view]();
+  if(S.loaded && (S.assets.size || S.view === 'masters' || S.view === 'users')) h += VIEWFN[S.view]();
   main.innerHTML = h;
   if(keep){ const el = document.getElementById(keep.id); if(el){ el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch(e){} } }
   if($('#dlg').open) renderExtra();
@@ -721,6 +797,29 @@ function mRemove(type, name){
 }
 function setEmp(name, patch){ const m = clone(M), e = m.employees.find(x => x.name === name); if(e) Object.assign(e, patch); return saveMasters(m); }
 
+/* ---------- users (Google Sheets version only) ---------- */
+const ROLEINFO = {admin: 'Everything, including users and deleting assets', staff: 'Assign, return, audit, add and edit assets and masters', viewer: 'Look only'};
+function loadUsers(){ Store.call('apiListUsers').then(u => { S.users = u; render.force = true; render(); }).catch(e => toast(dbMsg(e))); }
+function saveUser(u, msg){ return Store.call('apiSaveUser', JSON.stringify(u)).then(list => { S.users = list; render.force = true; render(); toast(msg); return true; }).catch(e => { toast(dbMsg(e)); render.force = true; render(); return false; }); }
+function vUsers(){
+  if(!S.users){ loadUsers(); return '<p class="note">Loading users…</p>'; }
+  return `<p class="note" style="margin:0">People sign in with these usernames. ${Object.entries(ROLEINFO).map(([r, t]) => `<b>${r}</b>: ${t.toLowerCase()}.`).join(' ')}</p>
+  <form class="card bar" id="userAdd"><h2 style="flex:1 1 100%;margin:0">Add a user</h2>
+    <input id="nu_user" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username" class="grow">
+    <input id="nu_name" placeholder="Full name" aria-label="Full name" class="grow">
+    <select id="nu_role" aria-label="Role"><option>staff</option><option>viewer</option><option>admin</option></select>
+    <input id="nu_pw" type="text" placeholder="Starting password" autocomplete="off" aria-label="Starting password" class="grow">
+    <button class="btn primary">Add user</button></form>
+  <div class="tablewrap"><table class="rt"><thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Last sign-in</th><th>State</th><th></th></tr></thead><tbody>
+  ${S.users.map(u => `<tr class="${u.active ? '' : 'off'}"><td class="num"><b>${esc(u.username)}</b></td><td>${esc(u.name)}</td>
+    <td><select data-urole="${esc(u.username)}" aria-label="Role of ${esc(u.username)}">${Object.keys(ROLEINFO).map(r => `<option${r === u.role ? ' selected' : ''}>${r}</option>`).join('')}</select></td>
+    <td class="num" data-l="Last sign-in">${esc(u.lastLogin || 'Never')}</td>
+    <td>${u.active ? (u.hasPassword ? '<span class="pill ok">Active</span>' : '<span class="pill warn">No password</span>') : '<span class="pill">Switched off</span>'}</td>
+    <td class="full"><div class="bar acts" style="justify-content:flex-end;gap:6px"><button class="btn sm" data-act="uRename" data-u="${esc(u.username)}">Name</button><button class="btn sm" data-act="uReset" data-u="${esc(u.username)}">Reset password</button>
+      ${u.active ? `<button class="btn sm danger" data-act="uOff" data-u="${esc(u.username)}">Switch off</button>` : `<button class="btn sm" data-act="uOn" data-u="${esc(u.username)}">Switch on</button>`}</div></td></tr>`).join('')}
+  </tbody></table></div>`;
+}
+
 /* ---------- assign, return, change many at once ---------- */
 function applyChange(old, ch, why){
   const a = {...clone(old), ...ch}, notes = [];
@@ -852,7 +951,7 @@ function openAsset(no, tpl, opt){
   $('#f_no').value = cur.no; $('#f_pdate').value = cur.pdate || ''; $('#f_life').value = cur.life ?? ''; $('#f_price').value = cur.price ?? ''; $('#f_transport').value = cur.transport || '';
   F.forEach(k => { $('#f_' + k).value = cur[k] || ''; }); if(!STATUSES.includes(cur.status)) $('#f_status').value = 'In Stock';
   $('#f_why').value = ''; $('#dlgMsg').textContent = canWrite ? '' : 'You have view-only access.';
-  $('#btnSave').disabled = !canWrite; $('#btnSaveMore').hidden = !canWrite; $('#btnDel').hidden = !a || !canWrite; $('#btnDel').textContent = 'Delete'; delete $('#btnDel').dataset.sure;
+  $('#btnSave').disabled = !canWrite; $('#btnSaveMore').hidden = !canWrite; $('#dlg [data-act=newAsset]').hidden = !canWrite; $('#btnDel').hidden = !a || !canDelete; $('#btnDel').textContent = 'Delete'; delete $('#btnDel').dataset.sure;
   const has = cur.specs && Object.keys(cur.specs).length, guess = has ? null : guessSpecs(cur);
   renderSpecs(has ? cur.specs : guess, !has && Object.keys(guess).length > 0);
   modelList(); calc(); renderExtra();
@@ -996,6 +1095,13 @@ const ACT = {
   bRemove: el => { S.bulk.nos = S.bulk.nos.filter(n => n !== el.dataset.no); drawBulk(); },
   mRename: el => mRename(el.dataset.type, el.dataset.name),
   mRemove: el => mRemove(el.dataset.type, el.dataset.name),
+  account: () => { $('#acctWho').innerHTML = `Signed in as <b>${esc(account.name)}</b> (<span class="num">${esc(account.username)}</span>), role <b>${esc(account.role)}</b>.`; ['#pw_old', '#pw_new', '#pw_new2'].forEach(i => $(i).value = ''); $('#acctMsg').textContent = ''; $('#acct').showModal(); },
+  closeAcct: () => $('#acct').close(),
+  logout: () => { Store.raw('apiLogout', Store.token()).catch(() => {}); Store.setToken(''); $('#acct').close(); S.users = null; authGate('login', 'You are signed out.').then(r => { Store.setToken(r.token); account = r.user; applyCaps(capsFor(account)); S.sel.clear(); Store.refresh().catch(() => {}); render.force = true; render(); }); },
+  uReset: async el => { const u = el.dataset.u, p = await ask('New password for ' + u, '', 'At least 6 characters. Give it to them and ask them to change it after signing in.'); if(p) saveUser({username: u, password: p}, 'Password reset for ' + u + '. They are signed out everywhere.'); },
+  uRename: async el => { const u = S.users.find(x => x.username === el.dataset.u), n = await ask('Name of ' + u.username, u.name, ''); if(n !== null) saveUser({username: u.username, name: clean(n)}, 'Saved.'); },
+  uOff: el => { if(twice(el, 'Press again to switch off')) saveUser({username: el.dataset.u, active: false}, el.dataset.u + ' can no longer sign in.'); },
+  uOn: el => saveUser({username: el.dataset.u, active: true}, el.dataset.u + ' can sign in again.'),
   mFields: async el => { const c = el.dataset.name, r = await ask('Detail fields for ' + c, specFields(c).join(', '), 'Field names separated by commas, for example: Processor, RAM (GB). Leave empty for none.'); if(r === null) return;
     const m = clone(M); m.specs[c] = [...new Set(r.split(',').map(clean).filter(Boolean))]; render.force = true; saveMasters(m); },
   mEmoji: async el => {
@@ -1063,6 +1169,7 @@ $('#main').addEventListener('input', e => {
 });
 $('#main').addEventListener('change', e => {
   const t = e.target, id = t.id;
+  if(t.dataset.urole){ saveUser({username: t.dataset.urole, role: t.value}, t.dataset.urole + ' is now ' + t.value + '.'); return; }
   if(t.dataset.sel){ t.checked ? S.sel.add(t.dataset.sel) : S.sel.delete(t.dataset.sel); render(); }
   else if(id === 'selAll'){ filtered().forEach(a => t.checked ? S.sel.add(String(a.no)) : S.sel.delete(String(a.no))); render(); }
   else if(t.tagName === 'SELECT' && BIND[id]){ S[BIND[id]] = t.value; render.force = true; render(); }
@@ -1077,6 +1184,10 @@ $('#main').addEventListener('focusout', () => { if(render.wait) setTimeout(rende
 $('#main').addEventListener('submit', e => {
   e.preventDefault();
   if(e.target.dataset.madd){ mAdd(e.target.dataset.madd); return; }
+  if(e.target.id === 'userAdd'){
+    const u = {isNew: true, username: clean($('#nu_user').value), name: clean($('#nu_name').value), role: $('#nu_role').value, password: $('#nu_pw').value};
+    saveUser(u, 'User ' + u.username + ' added. Give them the username and starting password.'); return;
+  }
   if(e.target.id !== 'scanForm') return;
   const inp = $('#scan'), v = inp.value.trim(); if(!v) return;
   const a = S.assets.get(v) || list().find(x => [x.serial, x.barcode].some(s => s && s.toLowerCase() === v.toLowerCase()));
@@ -1086,7 +1197,6 @@ $('#main').addEventListener('submit', e => {
   inp.value = '';
 });
 $('#findForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#findNo').value.trim(); if(v){ openAsset(v); $('#findNo').value = ''; } });
-$('#whoami').addEventListener('change', e => { me = clean(e.target.value); try { localStorage.setItem('assetPortalName', me); } catch(err){} });
 $('#assetForm').addEventListener('submit', e => { e.preventDefault(); saveAsset(false); });
 $('#assetForm').addEventListener('input', e => { if(['f_life', 'f_pdate', 'f_price', 'f_transport'].includes(e.target.id)) calc(); if(e.target.id === 'f_make') modelList(); });
 $('#assetForm').addEventListener('change', e => {
@@ -1100,6 +1210,14 @@ $('#xlsPick').addEventListener('change', e => { const f = e.target.files[0]; e.t
 $('#dlg').addEventListener('close', () => { S.editing = null; });
 $('#bulk').addEventListener('close', () => { S.bulk = null; });
 $('#ask').addEventListener('close', () => { if(ask.done) ask.done(null); });
+$('#acctForm').addEventListener('submit', async e => {
+  e.preventDefault(); const m = $('#acctMsg');
+  if($('#pw_new').value.length < 6){ m.textContent = 'The new password needs at least 6 characters.'; return; }
+  if($('#pw_new').value !== $('#pw_new2').value){ m.textContent = 'The two new passwords are not the same.'; return; }
+  m.textContent = 'Saving…';
+  try { const r = await Store.call('apiChangePassword', $('#pw_old').value, $('#pw_new').value); Store.setToken(r.token); account = r.user; $('#acct').close(); toast('Password changed.'); }
+  catch(err){ m.textContent = err.message || 'Could not change the password.'; }
+});
 $('#askForm').addEventListener('submit', e => { e.preventDefault(); if(ask.done) ask.done($('#askVal').value); });
 $('#bulkForm').addEventListener('submit', e => { e.preventDefault(); bulkGo(); });
 $('#bulkForm').addEventListener('input', e => {

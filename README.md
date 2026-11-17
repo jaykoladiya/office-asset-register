@@ -15,6 +15,7 @@ It works on a computer and on a phone.
 - **Employee leaving.** Take back or transfer everything a person holds in one step and mark them as left.
 - **Monthly audit.** Start an audit and walk desk to desk. Mark each asset Found, Damaged or Missing. Fix the register on the spot: replace an asset with a stock one, add one you find, or move one back to stock. Close the audit to get a report.
 - **History.** Every assignment, transfer, return and status change is logged with the date and who did it.
+- **Sign-in.** Each person has a username and password, with three roles: admin, staff and viewer.
 - **Import and export.** Import assets from Excel or CSV. Export the register and each audit as CSV.
 
 | Audit from your phone | Assign many at once | Employee leaving | Asset details |
@@ -29,16 +30,32 @@ Screenshots use made-up sample data.
 2. Open **Extensions → Apps Script**.
 3. Replace the contents of `Code.gs` with the `Code.gs` file from this repository.
 4. Add an HTML file named exactly `Index` and paste in `Index.html`.
-5. Press **Deploy → New deployment → Web app**. Set **Execute as** to *Me* and **Who has access** to *Anyone with a Google account*. Authorize when asked.
-6. Open the web app link. Press **Import an Excel file** and choose `sample-assets.csv` to try it, or your own list.
+5. Press **Deploy → New deployment → Web app**. Set **Execute as** to *Me* and **Who has access** to *Anyone*. Authorize when asked.
+6. Open the web app link once. It says nobody can sign in yet and creates a `Users` tab in the sheet.
+7. In the `Users` tab, fill one row for yourself: a username, your name, `admin`, `yes`, and a password in **New Password**. Press **I have added it, check again** in the portal and sign in.
+8. Press **Import an Excel file** and choose `sample-assets.csv` to try it, or your own list.
 
-The link from step 5 is your portal. The sheet gets five tabs: `Assets`, `Movements`, `Audits`, `AuditChecks` and `Masters`.
+The link from step 5 is your portal. The sheet gets six tabs: `Assets`, `Movements`, `Audits`, `AuditChecks`, `Masters` and `Users`.
 
-## Who can use your portal
+## Users and sign-in
 
-With the settings above, anyone who has the link and a Google account can view and edit, and each person types their name once in the "Your name" box.
+Nobody sees any data without signing in. Every request is checked on the server, so hiding a button is never the only protection.
 
-To limit it to named people, deploy with **Execute as: User accessing the web app** and share the Google Sheet with those people as editors. Each of them sees a Google permission screen the first time.
+| Role | Can do |
+|---|---|
+| admin | Everything, including the Users screen and deleting assets |
+| staff | Assign, return, audit, add and edit assets, edit masters |
+| viewer | Look only |
+
+- **Add people** from the **Users** screen in the portal (admins only). Give each person their username and starting password. They can change it from the button with their name at the top.
+- **Forgotten password:** an admin presses **Reset password**. The person is signed out on every device.
+- **Someone leaves:** press **Switch off**. They can no longer sign in.
+- **Locked out of every admin account:** type a new password in the **New Password** column of the `Users` tab. It takes effect the next time the portal opens.
+- Passwords are stored as salted hashes. A password typed into the sheet is hashed and cleared the next time the portal opens.
+- After five wrong passwords, that username is blocked for ten minutes.
+- A sign-in lasts 30 days on that device, or until the person signs out.
+
+Anyone who can open the Google Sheet itself can still see all the data. Share the sheet only with people who should manage the system.
 
 ## Importing your own list
 
@@ -52,9 +69,11 @@ Dates can be `2025-04-10` or `10/04/2025` (day first). Status is one of `In Serv
 
 Replace `Code.gs` and `Index` with the new files, then **Deploy → Manage deployments → edit → New version**. Your data stays in the sheet.
 
+If you are updating from a version without sign-in, do steps 6 and 7 of the setup after updating.
+
 ## Good to know
 
-- Attachments are saved in a Google Drive folder named "Asset Register Attachments" in the account that deployed the portal. Share that folder with people who need to open the files.
+- Attachments are saved in a Google Drive folder named "Asset Register Attachments" in the account that deployed the portal. The links open in Google Drive, so share that folder with people who need to open the files.
 - The portal reloads data from the sheet every 25 seconds, so two people working together see each other's changes after a short delay.
 - Do not edit the columns marked "do not edit" in the sheet. Other cells can be corrected by hand.
 - Book value uses straight-line depreciation over the depreciable life.

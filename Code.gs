@@ -9,7 +9,8 @@ var TABS = {
   Movements: ['Date', 'Asset No', 'Movement', 'By'],
   Audits: ['Month', 'Status', 'Started On', 'Started By', 'Closed On', 'Closed By', 'Total', 'Found', 'Damaged', 'Missing', 'Not Checked'],
   AuditChecks: ['Month', 'Asset No', 'Result', 'Note', 'Checked On', 'Checked By'],
-  Masters: ['Type', 'Name', 'Department', 'Active', 'Detail Fields']
+  Masters: ['Type', 'Name', 'Department', 'Active', 'Detail Fields'],
+  Users: ['Username', 'Name', 'Role (admin / staff / viewer)', 'Active', 'New Password (type here to set)', 'Password Hash (do not edit)', 'Salt (do not edit)', 'Last Login']
 };
 var AKEYS = ['no', 'vendor', 'pdate', 'life', 'ddate', 'price', 'transport', 'cat', 'dept', 'emp', 'status', 'desc', 'make', 'model', 'serial', 'barcode', 'remark', 'updatedAt', 'hadAtt', 'att', 'log', 'specs'];
 var MTYPES = {employees: 'Employee', departments: 'Department', categories: 'Category', vendors: 'Vendor', makes: 'Make'};
@@ -80,7 +81,8 @@ function assetToRow_(a) {
 }
 
 /* ---------- API called by the portal page ---------- */
-function apiGetAll() {
+function apiGetAll(token) {
+  var user = auth_(token, 'viewer');
   var assets = rows_('Assets').filter(function (r) { return Number(r[0]) > 0; }).map(assetFromRow_);
   var audits = {};
   rows_('Audits').forEach(function (r) {
@@ -101,10 +103,11 @@ function apiGetAll() {
       if (r[0] === 'Category' && r[4]) masters.specs[r[1]] = r[4] === '(none)' ? [] : r[4].split(',').map(function (x) { return x.trim(); }).filter(String);
     });
   }
-  return JSON.stringify({me: Session.getActiveUser().getEmail() || '', assets: assets, audits: audits, masters: masters});
+  return JSON.stringify({me: user.name, user: user, assets: assets, audits: audits, masters: masters});
 }
 
-function apiSaveAssets(json) {
+function apiSaveAssets(token, json) {
+  auth_(token, 'staff');
   var list = JSON.parse(json);
   return locked_(function () {
     var rows = rows_('Assets'), at = {}, moves = [];
@@ -122,14 +125,16 @@ function apiSaveAssets(json) {
   });
 }
 
-function apiDeleteAsset(no) {
+function apiDeleteAsset(token, no) {
+  auth_(token, 'admin');
   return locked_(function () {
     write_('Assets', rows_('Assets').filter(function (r) { return r[0] !== String(no); }));
     return JSON.stringify({deleted: no});
   });
 }
 
-function apiAuditWrite(ym, json, create) {
+function apiAuditWrite(token, ym, json, create) {
+  auth_(token, 'staff');
   var patch = JSON.parse(json), NAME = {ok: 'Found', damaged: 'Damaged', missing: 'Missing'};
   return locked_(function () {
     var audits = rows_('Audits'), i = -1;
@@ -159,7 +164,8 @@ function apiAuditWrite(ym, json, create) {
   });
 }
 
-function apiSaveMasters(json) {
+function apiSaveMasters(token, json) {
+  auth_(token, 'staff');
   var m = JSON.parse(json), rows = [];
   (m.employees || []).forEach(function (e) { rows.push(['Employee', text_(e.name), text_(e.dept), e.active === false ? 'no' : 'yes', '']); });
   var specs = m.specs || {};
@@ -175,11 +181,130 @@ function folder_() {
   props.setProperty('ATTACH_FOLDER', f.getId());
   return f;
 }
-function apiUpload(name, type, b64) {
+function apiUpload(token, name, type, b64) {
+  auth_(token, 'staff');
   var file = folder_().createFile(Utilities.newBlob(Utilities.base64Decode(b64), type, name));
   return JSON.stringify({id: file.getId(), name: name, size: file.getSize(), type: type, url: file.getUrl()});
 }
-function apiDeleteFile(id) {
+function apiDeleteFile(token, id) {
+  auth_(token, 'staff');
   DriveApp.getFileById(id).setTrashed(true);
   return JSON.stringify({ok: true});
+}
+
+/* ---------- sign-in with username and password ----------
+ * Users live in the Users tab. To add the first admin, open the Users tab and type:
+ *   Username, Name, admin, yes, and a password in "New Password".
+ * The password is turned into a salted hash the next time anyone opens the portal,
+ * and the typed password is cleared from the sheet.
+ */
+var ROLES = {viewer: 0, staff: 1, admin: 2};
+var SESSION_DAYS = 30;
+
+function role_(r) { var x = String(r[2] || '').trim().toLowerCase(); return ROLES.hasOwnProperty(x) ? x : 'viewer'; }
+function userOut_(r) { return {username: r[0], name: r[1] || r[0], role: role_(r)}; }
+function findUser_(rows, username) {
+  var u = String(username || '').trim().toLowerCase();
+  for (var i = 0; i < rows.length; i++) if (rows[i][0] && rows[i][0].trim().toLowerCase() === u) return i;
+  return -1;
+}
+function hash_(pw, salt) {
+  var extra = Utilities.newBlob(salt).getBytes();
+  var d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, salt + '|' + pw, Utilities.Charset.UTF_8);
+  for (var i = 0; i < 500; i++) d = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, d.concat(extra));
+  return Utilities.base64Encode(d);
+}
+function setPassword_(r, pw) { var salt = Utilities.getUuid(); r[5] = hash_(pw, salt); r[6] = salt; r[4] = ''; }
+/* hash any password typed into the sheet, and tidy the role and active columns */
+function applyNewPasswords_() {
+  var rows = rows_('Users'), changed = false;
+  rows.forEach(function (r) {
+    if (!r[0]) return;
+    if (r[4]) { setPassword_(r, r[4]); changed = true; }
+    var role = role_(r); if (r[2] !== role) { r[2] = role; changed = true; }
+    var act = String(r[3]).trim().toLowerCase() === 'no' ? 'no' : 'yes'; if (r[3] !== act) { r[3] = act; changed = true; }
+  });
+  if (changed) write_('Users', rows);
+  return rows;
+}
+function adminCount_(rows) { return rows.filter(function (r) { return r[0] && r[5] && r[3] !== 'no' && role_(r) === 'admin'; }).length; }
+function issueToken_(r) {
+  var token = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
+  var props = PropertiesService.getScriptProperties(), now = Date.now(), all = props.getProperties();
+  Object.keys(all).forEach(function (k) { if (k.indexOf('tok_') === 0) { var t = json_(all[k], {}); if (!t.exp || t.exp < now) props.deleteProperty(k); } });
+  props.setProperty('tok_' + token, JSON.stringify({u: r[0], s: r[6], exp: now + SESSION_DAYS * 864e5}));
+  return token;
+}
+/* every API call goes through this: no valid session, no data */
+function auth_(token, need) {
+  var t = token ? json_(PropertiesService.getScriptProperties().getProperty('tok_' + token), null) : null;
+  if (!t || !t.exp || t.exp < Date.now()) throw new Error('AUTH: Please sign in.');
+  var rows = rows_('Users'), i = findUser_(rows, t.u);
+  if (i < 0 || rows[i][3] === 'no') throw new Error('AUTH: Your account is switched off. Ask your admin.');
+  if (rows[i][6] !== t.s) throw new Error('AUTH: Your password was changed. Please sign in again.');
+  var u = userOut_(rows[i]);
+  if (ROLES[u.role] < ROLES[need]) throw new Error('Your role (' + u.role + ') cannot do this.');
+  return u;
+}
+function apiAuthStatus(token) {
+  var rows = locked_(applyNewPasswords_), user = null;
+  try { user = auth_(token, 'viewer'); } catch (e) {}
+  return JSON.stringify({ready: adminCount_(rows) > 0, user: user});
+}
+function apiLogin(username, password) {
+  var key = 'fail_' + String(username || '').trim().toLowerCase(), cache = CacheService.getScriptCache(), fails = Number(cache.get(key) || 0);
+  if (fails >= 5) throw new Error('Too many wrong passwords. Try again in 10 minutes.');
+  return locked_(function () {
+    var rows = applyNewPasswords_(), i = findUser_(rows, username), r = rows[i];
+    if (i < 0 || r[3] === 'no' || !r[5] || hash_(String(password), r[6]) !== r[5]) {
+      cache.put(key, String(fails + 1), 600);
+      throw new Error('Wrong username or password.');
+    }
+    cache.remove(key);
+    r[7] = Utilities.formatDate(new Date(), book_().getSpreadsheetTimeZone(), 'yyyy-MM-dd HH:mm');
+    tab_('Users').getRange(i + 2, 8).setNumberFormat('@').setValues([[r[7]]]);
+    return JSON.stringify({token: issueToken_(r), user: userOut_(r)});
+  });
+}
+function apiLogout(token) {
+  if (token) PropertiesService.getScriptProperties().deleteProperty('tok_' + token);
+  return JSON.stringify({ok: true});
+}
+function apiChangePassword(token, oldPw, newPw) {
+  var me = auth_(token, 'viewer');
+  if (String(newPw).length < 6) throw new Error('The new password needs at least 6 characters.');
+  return locked_(function () {
+    var rows = rows_('Users'), i = findUser_(rows, me.username), r = rows[i];
+    if (hash_(String(oldPw), r[6]) !== r[5]) throw new Error('Your current password is not right.');
+    setPassword_(r, String(newPw)); write_('Users', rows);
+    apiLogout(token);
+    return JSON.stringify({token: issueToken_(r), user: userOut_(r)});
+  });
+}
+function apiListUsers(token) {
+  auth_(token, 'admin');
+  return JSON.stringify(rows_('Users').filter(function (r) { return r[0]; }).map(function (r) {
+    return {username: r[0], name: r[1], role: role_(r), active: r[3] !== 'no', hasPassword: !!r[5], lastLogin: r[7]};
+  }));
+}
+function apiSaveUser(token, json) {
+  var me = auth_(token, 'admin'), u = JSON.parse(json);
+  var name = String(u.username || '').trim();
+  if (!/^[A-Za-z0-9._@-]{3,40}$/.test(name)) throw new Error('Usernames need 3 to 40 letters, numbers or . _ @ -');
+  if (u.password && String(u.password).length < 6) throw new Error('Passwords need at least 6 characters.');
+  return locked_(function () {
+    var rows = rows_('Users'), i = findUser_(rows, name);
+    if (u.isNew && i >= 0) throw new Error('The username ' + name + ' is already taken.');
+    if (!u.isNew && i < 0) throw new Error('No user named ' + name + '.');
+    if (u.isNew) { if (!u.password) throw new Error('Give the new user a password.'); rows.push([name, '', 'viewer', 'yes', '', '', '', '']); i = rows.length - 1; }
+    var r = rows[i];
+    if (u.name !== undefined) r[1] = String(u.name).trim();
+    if (u.role !== undefined) r[2] = ROLES.hasOwnProperty(u.role) ? u.role : 'viewer';
+    if (u.active !== undefined) r[3] = u.active ? 'yes' : 'no';
+    if (u.password) setPassword_(r, String(u.password));
+    if (adminCount_(rows) < 1) throw new Error('Keep at least one active admin.');
+    if (r[0].toLowerCase() === me.username.toLowerCase() && (r[3] === 'no' || role_(r) !== 'admin')) throw new Error('You cannot switch off or demote your own account.');
+    write_('Users', rows);
+    return apiListUsers(token);
+  });
 }
