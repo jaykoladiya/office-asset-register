@@ -1,0 +1,11 @@
+Asset No,Vendor,Purchase Date,Depreciable Life (months),Purchase Price,Transport / Install,Category,Department,Employee,Status,Description,Make,Model,Serial No,Barcode,Remark
+1,Sample Computers,2025-04-10,36,42000,500,Laptop 💻,Sales,Asha Mehta,In Service,16GB/512SSD,Lenovo,ThinkPad E14,SAMPLE-LT-0001,,3 year warranty
+2,Sample Computers,2025-04-10,36,18500,0,CPU Cabinet 🖥,Accounts,Ravi Shah,In Service,8GB/240SSD & 500HDD,HP,i5-4590,SAMPLE-PC-0002,,
+3,Sample Computers,2025-04-10,36,7200,0,Monitor 📺,Accounts,Ravi Shah,In Service,,LG,22MP68VQ,SAMPLE-MN-0003,,
+4,Online Store,2025-06-02,12,599,0,Keyboard ⌨️,Accounts,Ravi Shah,In Service,,Dell,KB216,SAMPLE-KB-0004,,
+5,Online Store,2025-06-02,12,354,0,Mouse 🖱,Accounts,Ravi Shah,In Service,,Dell,MS116,SAMPLE-MS-0005,,
+6,Online Store,2025-06-02,12,354,0,Mouse 🖱,,,In Stock,,Dell,MS116,SAMPLE-MS-0006,,
+7,Online Store,2025-06-02,12,599,0,Keyboard ⌨️,,,In Stock,,Dell,KB216,SAMPLE-KB-0007,,
+8,Mobile Shop,2024-11-20,24,15999,0,Phone 📲,Sales,Asha Mehta,In Service,IMEI NO.: 350000000000018,Samsung,Galaxy A15,SAMPLE-PH-0008,,
+9,Online Store,2025-01-15,12,800,0,Headphone 🎧,Sales,Asha Mehta,In Service,,Boat,Bassheads 900,SAMPLE-HP-0009,,
+10,Sample Computers,2023-02-01,36,6500,0,Printers 🖨,,,Discard,,Canon,LBP2900,SAMPLE-PR-0010,,Drum failed

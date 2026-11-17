@@ -1,0 +1,1114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Office Asset Register</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout idea: a ledger. Slim top bar with tabs, summary first, dense ruled tables, asset tags set in mono. */
+:root{
+  --bg:#f2f4f7; --surface:#ffffff; --sunk:#e9edf3; --line:#d5dbe5; --ink:#161c28; --muted:#5b6578;
+  --accent:#2b4c9b; --accent-ink:#ffffff; --accent-soft:#dfe7f7;
+  --ok:#1f7a4d; --ok-soft:#dff2e7; --warn:#96650a; --warn-soft:#fbefd0; --bad:#b3342d; --bad-soft:#fbe2df;
+  --display:"IBM Plex Sans Condensed","Arial Narrow",Arial,sans-serif;
+  --body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Arial,sans-serif;
+  --mono:"IBM Plex Mono",ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#11151d; --surface:#1a202b; --sunk:#232b39; --line:#343e50; --ink:#e8ecf3; --muted:#9aa5b8;
+    --accent:#8fb0ff; --accent-ink:#0e1524; --accent-soft:#25355c;
+    --ok:#6fd09c; --ok-soft:#173a29; --warn:#e6bb5a; --warn-soft:#40320f; --bad:#f08a82; --bad-soft:#4a1e1b;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#11151d; --surface:#1a202b; --sunk:#232b39; --line:#343e50; --ink:#e8ecf3; --muted:#9aa5b8;
+  --accent:#8fb0ff; --accent-ink:#0e1524; --accent-soft:#25355c;
+  --ok:#6fd09c; --ok-soft:#173a29; --warn:#e6bb5a; --warn-soft:#40320f; --bad:#f08a82; --bad-soft:#4a1e1b;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--body);-webkit-text-size-adjust:100%}
+button,input,select,textarea{font:inherit;color:inherit}
+h1,h2,h3{font-family:var(--display);font-weight:600;margin:0;text-wrap:balance}
+.num,.tag{font-family:var(--mono);font-variant-numeric:tabular-nums}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.top{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:10px 20px}
+.brand{font:600 18px var(--display);letter-spacing:.01em}
+.tabs{display:flex;gap:2px;flex-wrap:wrap}
+.tabs a{padding:7px 12px;border-radius:6px;color:var(--muted);text-decoration:none;font-weight:500}
+.tabs a:hover{background:var(--sunk);color:var(--ink)}
+.tabs a.on{background:var(--accent-soft);color:var(--accent)}
+.find{margin-left:auto;display:flex;gap:6px;align-items:center}
+.find label{color:var(--muted);font-size:12px}
+.find input{width:120px}
+.find #findNo{width:90px}
+.lbl-s{display:none}
+main{max-width:1280px;margin:0 auto;padding:20px;display:flex;flex-direction:column;gap:16px}
+
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 9px;min-width:0}
+textarea{resize:vertical;min-height:64px}
+input[readonly]{background:var(--sunk)}
+.btn{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:7px 12px;cursor:pointer;font-weight:500;white-space:nowrap}
+.btn:hover{border-color:var(--accent);color:var(--accent)}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.1);color:var(--accent-ink)}
+.btn.danger{color:var(--bad)} .btn.danger:hover{border-color:var(--bad)}
+.btn.sm{padding:3px 8px;font-size:12px}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.bar .grow{flex:1 1 200px}
+.bar .right{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.scroll{overflow-x:auto}
+.vb{display:flex;flex-direction:column;gap:16px;min-width:0}
+.card h2{font-size:15px;margin-bottom:10px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.tile b{display:block;font:600 24px var(--display);font-variant-numeric:tabular-nums}
+.tile span{color:var(--muted);font-size:12px}
+.note{color:var(--muted);font-size:13px}
+.banner{border:1px solid var(--line);border-left:4px solid var(--accent);background:var(--surface);border-radius:8px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.banner.bad{border-left-color:var(--bad)} .banner.warn{border-left-color:var(--warn)}
+.banner p{margin:0;flex:1 1 280px}
+
+.tablewrap{overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:10px}
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:12px;color:var(--muted);font-weight:600;white-space:nowrap;background:var(--sunk);position:sticky;top:0}
+th[data-sort]{cursor:pointer} th[data-sort]:hover{color:var(--ink)}
+tr:last-child td{border-bottom:0}
+tbody tr.click{cursor:pointer} tbody tr.click:hover{background:var(--sunk)}
+td.r,th.r{text-align:right}
+.sub{color:var(--muted);font-size:12px}
+.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;font-weight:500;white-space:nowrap;background:var(--sunk);color:var(--muted)}
+.pill.ok{background:var(--ok-soft);color:var(--ok)} .pill.warn{background:var(--warn-soft);color:var(--warn)}
+.pill.bad{background:var(--bad-soft);color:var(--bad)} .pill.info{background:var(--accent-soft);color:var(--accent)}
+
+.hbar{display:grid;grid-template-columns:minmax(90px,170px) 1fr 44px;gap:8px;align-items:center;padding:3px 0}
+.hbar i{display:block;height:10px;border-radius:3px;background:var(--accent);min-width:2px}
+.hbar .t{background:var(--sunk);border-radius:3px}
+.hbar span:last-child{text-align:right}
+.prog{height:10px;border-radius:99px;background:var(--sunk);overflow:hidden;display:flex}
+.prog i{display:block;height:100%} .prog .ok{background:var(--ok)} .prog .dm{background:var(--warn)} .prog .ms{background:var(--bad)}
+ul.plain{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+ul.plain li{line-height:1.7}
+ul.plain .pill{margin-right:6px}
+a.lnk{color:var(--accent);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+
+.grp{background:var(--sunk);font-weight:600}
+.grp td{padding:8px 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:var(--surface);padding:4px 9px;cursor:pointer;font-size:12px;font-weight:500;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button:hover{background:var(--sunk)}
+.seg button.on[data-r="ok"]{background:var(--ok);color:#fff}
+.seg button.on[data-r="damaged"]{background:var(--warn);color:#fff}
+.seg button.on[data-r="missing"]{background:var(--bad);color:#fff}
+.audnote{width:100%;min-width:120px;padding:4px 7px;font-size:12px}
+
+dialog{border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);padding:0;width:min(980px,calc(100vw - 24px));max-height:calc(100vh - 24px)}
+dialog::backdrop{background:rgba(10,14,22,.55)}
+.dh{display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1}
+.dh h2{font-size:18px;flex:1}
+.db{padding:18px;display:flex;flex-direction:column;gap:18px}
+.form{display:grid;grid-template-columns:1.5fr 1fr;gap:18px 28px}
+.col{display:flex;flex-direction:column;gap:10px}
+.f{display:grid;grid-template-columns:118px 1fr;gap:8px;align-items:center}
+.f>label{color:var(--muted);font-size:13px;text-align:right}
+.f.top>label{align-self:start;padding-top:8px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#f_no{background:var(--warn-soft);font-family:var(--mono);font-weight:500}
+.df{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface)}
+.df .right{margin-left:auto;display:flex;gap:8px}
+.tl{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;font-size:13px}
+.tl li{display:grid;grid-template-columns:92px 1fr;gap:10px}
+.tl time{color:var(--muted);font-family:var(--mono);font-size:12px}
+.atts{display:flex;flex-direction:column;gap:6px}
+.atts div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:50;max-width:calc(100vw - 32px);display:none;gap:12px;align-items:center}
+#toast .btn{color:var(--ink)}
+/* phone: bottom tab bar, tables become cards, full-screen forms, thumb-sized controls */
+@media (max-width:760px){
+  .form{grid-template-columns:1fr}
+  .f{grid-template-columns:1fr;gap:3px} .f>label{text-align:left} .f.top>label{padding-top:0}
+  .lbl-l{display:none} .lbl-s{display:inline}
+  .top{padding:8px 12px;gap:8px}
+  .brand{font-size:16px;flex:1 1 100%}
+  .find{margin-left:0;flex:1 1 100%;min-width:0} .find form{flex:1;flex-wrap:nowrap;min-width:0} .find #findNo{flex:1;width:0;min-width:60px}
+  .tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,1fr);gap:0;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+  .tabs a{text-align:center;padding:11px 2px;font-size:12px;border-radius:8px}
+  main{padding:12px 12px 84px;gap:12px}
+  #toast{bottom:76px}
+  input,select,textarea{font-size:16px;padding:10px}
+  .btn{padding:10px 14px} .btn.sm{padding:8px 11px;font-size:13px}
+  .bar .right{margin-left:0}
+  .tiles{grid-template-columns:1fr 1fr;gap:8px} .tile b{font-size:20px}
+  .card{padding:12px}
+  .bar.selbar{position:fixed;top:auto;bottom:calc(62px + env(safe-area-inset-bottom));left:8px;right:8px;z-index:6;box-shadow:0 4px 16px rgba(0,0,0,.25)}
+  .rt,.rt tbody{display:block} .rt thead{display:none}
+  .rt tr{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px;padding:11px 12px;border-bottom:1px solid var(--line)}
+  .rt tr:last-child{border-bottom:0}
+  .rt td{display:block;border:0;padding:0;text-align:left;width:auto;min-width:0;overflow-wrap:anywhere}
+  .rt td:empty,.rt td.mh{display:none}
+  .rt td[data-l]::before{content:attr(data-l) " ";color:var(--muted);font:12px var(--body)}
+  .rt td.full,.rt tr.grp td{flex:1 1 100%}
+  .rt td.end{margin-left:auto}
+  .rt td.m1{order:1}.rt td.m2{order:2}.rt td.m3{order:3}.rt td.m4{order:4}.rt td.m5{order:5}.rt td.m6{order:6}.rt td.m7{order:7}.rt td.m8{order:8}.rt td.m9{order:9}
+  .rt td.ck{align-self:center} .rt td.ck input{width:22px;height:22px}
+  input.audnote{font-size:16px;padding:9px 10px}
+  .two .f[style]{grid-template-columns:1fr!important}
+  .rt .acts{justify-content:flex-start!important}
+  .aud td.res{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .aud .seg{display:flex;flex:1 1 220px} .aud .seg button{flex:1;padding:11px 4px;font-size:14px}
+  .aud td.res .sub{flex:1 1 100%}
+  .seg.big{display:flex;flex-direction:column} .seg.big button{border-right:0;border-bottom:1px solid var(--line);text-align:left} .seg.big button:last-child{border-bottom:0}
+  dialog:not(.small){width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;border:0;border-radius:0}
+  .dh{padding:10px 12px} .db{padding:12px;gap:14px} .df{padding:10px 12px}
+  .mlist{max-height:260px}
+  .tl li{grid-template-columns:82px 1fr}
+}
+@media (prefers-reduced-motion:no-preference){ .prog i,.hbar i{transition:width .3s} }
+
+.selbar{position:sticky;top:58px;z-index:4;background:var(--accent-soft);border:1px solid var(--accent);border-radius:8px;padding:8px 12px}
+td.ck,th.ck{width:34px;padding-right:0} td.ck input,th.ck input{width:16px;height:16px;cursor:pointer}
+.seg.big button{padding:8px 14px;font-size:14px}
+.seg.big button.on{background:var(--accent);color:var(--accent-ink)}
+#b_sugg{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:6px;margin-top:6px;overflow:hidden}
+#b_sugg:empty{display:none}
+#b_sugg button{display:flex;gap:10px;align-items:baseline;flex-wrap:wrap;text-align:left;border:0;border-bottom:1px solid var(--line);background:var(--surface);padding:7px 10px;cursor:pointer}
+#b_sugg button:last-child{border-bottom:0} #b_sugg button:hover,#b_sugg button:first-child{background:var(--sunk)}
+.mlist{display:flex;flex-direction:column;max-height:340px;overflow:auto;border:1px solid var(--line);border-radius:6px}
+.mlist div{display:flex;gap:8px;align-items:center;padding:5px 10px;border-bottom:1px solid var(--line)}
+.mlist div:last-child{border-bottom:0} .mlist div span:first-child{flex:1;overflow-wrap:anywhere}
+.off{opacity:.55}
+dialog.small{width:min(440px,calc(100vw - 24px))}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand">Office Asset Register</div>
+  <nav class="tabs" id="tabs">
+    <a href="#dashboard" data-view="dashboard">Dashboard</a><a href="#assets" data-view="assets">Assets</a><a href="#people" data-view="people"><span class="lbl-l">Who has what</span><span class="lbl-s">People</span></a><a href="#audit" data-view="audit"><span class="lbl-l">Monthly audit</span><span class="lbl-s">Audit</span></a><a href="#masters" data-view="masters">Masters</a>
+  </nav>
+  <div class="find">
+    <input id="whoami" placeholder="Your name" aria-label="Your name" hidden style="width:130px">
+    <button class="btn primary" type="button" data-act="bulk" id="btnBulk">Assign / return</button>
+    <form class="bar" id="findForm">
+      <label for="findNo" class="lbl-l">Find by Asset No</label>
+      <input id="findNo" class="num" inputmode="numeric" placeholder="Asset No" autocomplete="off">
+      <button class="btn" type="submit">Open</button>
+    </form>
+  </div>
+</header>
+<main id="main"><p class="note">Loading the asset register…</p></main>
+
+<dialog id="dlg" aria-labelledby="dlgTitle">
+  <form id="assetForm" autocomplete="off">
+    <div class="dh"><h2 id="dlgTitle">Asset</h2><span id="dlgBadge"></span><button type="button" class="btn" data-act="closeDlg">Close</button></div>
+    <div class="db">
+      <div class="form">
+        <div class="col">
+          <div class="f"><label for="f_no">Asset No</label><div class="two"><input id="f_no" readonly><div class="f" style="grid-template-columns:auto 1fr"><label for="f_pdate">Purchase Date</label><input id="f_pdate" type="date"></div></div></div>
+          <div class="f"><label for="f_vendor">Vendor</label><input id="f_vendor" list="l_vendor"></div>
+          <div class="f top"><label for="f_desc">Description</label><textarea id="f_desc"></textarea></div>
+          <div class="f"><label for="f_cat">Category</label><input id="f_cat" list="l_cat" required></div>
+          <div class="f"><label for="f_make">Make</label><input id="f_make" list="l_make"></div>
+          <div class="f"><label for="f_model">Model</label><input id="f_model" list="l_model"></div>
+          <div id="f_specs" class="col"></div>
+          <div class="f"><label for="f_serial">Serial No</label><input id="f_serial" class="num"></div>
+          <div class="f"><label for="f_barcode">Barcode</label><input id="f_barcode" class="num"></div>
+          <div class="f top"><label for="f_remark">Remark</label><textarea id="f_remark"></textarea></div>
+        </div>
+        <div class="col">
+          <div class="f"><label for="f_life">Depreciable Life</label><div class="bar"><input id="f_life" type="number" min="0" step="1" style="width:90px"><span class="note">months</span></div></div>
+          <div class="f"><label for="f_ddate">Depreciable Date</label><input id="f_ddate" readonly></div>
+          <div class="f"><label for="f_price">Purchase Price</label><input id="f_price" type="number" min="0" step="0.01"></div>
+          <div class="f"><label for="f_transport">Transport / Install</label><input id="f_transport" type="number" min="0" step="0.01"></div>
+          <div class="f"><label for="f_cost">Business Cost</label><input id="f_cost" readonly></div>
+          <div class="f"><label>Book value today</label><span id="f_book" class="num"></span></div>
+          <hr style="border:0;border-top:1px solid var(--line);width:100%">
+          <div class="f"><label for="f_status">Status</label><select id="f_status"></select></div>
+          <div class="f"><label for="f_emp">Assigned to</label><input id="f_emp" list="l_emp" placeholder="Pick an employee"></div>
+          <div class="f"><label for="f_dept">Department</label><input id="f_dept" list="l_dept"></div>
+          <div class="f"><label for="f_why">Reason for change</label><input id="f_why" placeholder="Optional, saved in the history"></div>
+        </div>
+      </div>
+      <div class="grid g2" id="dlgExtra"></div>
+    </div>
+    <div class="df">
+      <button type="button" class="btn" data-act="newAsset">New</button>
+      <button type="submit" class="btn primary" id="btnSave">Save</button>
+      <button type="button" class="btn" id="btnSaveMore" data-act="saveSimilar">Save and add a similar one</button>
+      <button type="button" class="btn danger" id="btnDel" data-act="delAsset">Delete</button>
+      <span class="note" id="dlgMsg" style="align-self:center"></span>
+    </div>
+  </form>
+  <input type="file" id="filePick" multiple hidden>
+</dialog>
+
+<dialog id="bulk" aria-labelledby="bulkTitle">
+  <form id="bulkForm" autocomplete="off">
+    <div class="dh"><h2 id="bulkTitle">Assign or return assets</h2><button type="button" class="btn" data-act="closeBulk">Close</button></div>
+    <div class="db">
+      <div class="seg big" id="b_seg" role="group" aria-label="What to do">
+        <button type="button" data-act="bAction" data-a="assign">Assign or transfer to employee</button>
+        <button type="button" data-act="bAction" data-a="return">Return to stock</button>
+        <button type="button" data-act="bAction" data-a="status">Change status</button>
+      </div>
+      <div id="b_assignRow" class="grid g2" style="gap:10px">
+        <div class="f"><label for="b_emp">Employee</label><input id="b_emp" list="l_emp" placeholder="Pick or type a name"></div>
+        <div class="f"><label for="b_dept">Department</label><input id="b_dept" list="l_dept"></div>
+      </div>
+      <div id="b_statusRow" class="f"><label for="b_st">New status</label><select id="b_st"></select></div>
+      <div id="b_replRow" class="f"><label for="b_old">Old asset goes to</label><div class="bar"><select id="b_old"><option>In Stock</option><option>Under Repair</option><option>Discard</option><option>Lost</option></select><span class="note" id="b_replTxt"></span></div></div>
+      <div>
+        <label for="b_add" class="note">Add assets to this list</label>
+        <input id="b_add" class="num" style="width:100%;margin-top:4px" placeholder="Scan or type asset no, serial, category, make or holder. Enter adds the first match">
+        <div id="b_sugg"></div>
+      </div>
+      <div class="tablewrap" id="b_list"></div>
+      <div class="f"><label for="b_why">Reason</label><input id="b_why" placeholder="Optional, saved in each asset's history"></div>
+      <label class="bar" id="b_leaveWrap" style="gap:6px"><input type="checkbox" id="b_leave"> <span id="b_leaveTxt"></span></label>
+    </div>
+    <div class="df"><button type="submit" class="btn primary" id="b_go">Confirm</button><span class="note" id="b_msg" style="align-self:center"></span></div>
+  </form>
+</dialog>
+
+<dialog id="ask" class="small" aria-labelledby="askTitle">
+  <form id="askForm" autocomplete="off">
+    <div class="dh"><h2 id="askTitle"></h2></div>
+    <div class="db"><input id="askVal" style="width:100%"><span class="note" id="askNote"></span></div>
+    <div class="df"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-act="askCancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<datalist id="l_vendor"></datalist><datalist id="l_cat"></datalist><datalist id="l_make"></datalist><datalist id="l_model"></datalist><datalist id="l_emp"></datalist><datalist id="l_dept"></datalist>
+<input type="file" id="xlsPick" accept=".xls,.xlsx,.csv" hidden>
+<div id="toast" role="status"></div>
+
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const STATUSES = ['In Service', 'In Stock', 'Under Repair', 'Discard', 'Lost'];
+const PILL = {'In Service':'ok', 'In Stock':'info', 'Under Repair':'warn', 'Discard':'', 'Lost':'bad'};
+const RES = {ok:'Found', damaged:'Damaged', missing:'Missing'};
+const RESPILL = {ok:'ok', damaged:'warn', missing:'bad'};
+const MK = {employees:'emp', departments:'dept', categories:'cat', vendors:'vendor', makes:'make'};
+const MNAME = {employees:'Employee', departments:'Department', categories:'Category', vendors:'Vendor', makes:'Make'};
+const VIEWS = ['dashboard', 'assets', 'people', 'audit', 'masters'];
+
+let me = null, canWrite = true, canUpload = false, canDownload = false, Store = null, M = {employees:[], departments:[], categories:[], vendors:[], makes:[]};
+const S = {
+  assets: new Map(), audits: new Map(), masters: null, loaded: false, slow: false, err: '',
+  view: 'dashboard', q: '', fStatus: '', fCat: '', fDept: '', sort: 'no', dir: 1, sel: new Set(),
+  pq: '', month: ymOf(new Date()), aDept: '', aPending: false, aq: '', mq: '',
+  editing: null, importing: null, bulk: null, names: {}
+};
+
+/* ---------- helpers ---------- */
+function ymOf(d){ return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); }
+function today(){ const d = new Date(); return ymOf(d) + '-' + String(d.getDate()).padStart(2, '0'); }
+function dmy(iso){ if(!iso) return ''; const [y, m, d] = String(iso).slice(0, 10).split('-'); return d + '/' + m + '/' + y; }
+function monthName(ym){ const [y, m] = ym.split('-'); return ['January','February','March','April','May','June','July','August','September','October','November','December'][m - 1] + ' ' + y; }
+function addMonths(iso, n){
+  if(!iso) return '';
+  const [y, m, d] = iso.split('-').map(Number); const t = new Date(y, m - 1 + (Number(n) || 0), 1);
+  const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
+  return ymOf(t) + '-' + String(Math.min(d, last)).padStart(2, '0');
+}
+const money = n => '₹' + (Number(n) || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
+const costOf = a => (Number(a.price) || 0) + (Number(a.transport) || 0);
+function bookValue(a){
+  const c = costOf(a), life = Number(a.life) || 0;
+  if(!life || !a.pdate) return c;
+  const months = (Date.now() - new Date(a.pdate + 'T00:00:00').getTime()) / (86400000 * 30.4375);
+  return Math.max(0, c * (1 - Math.max(0, months) / life));
+}
+const inScope = a => a.status !== 'Discard' && a.status !== 'Lost';
+const list = () => [...S.assets.values()];
+const clone = o => JSON.parse(JSON.stringify(o));
+const cmp = (a, b) => String(a).localeCompare(String(b), undefined, {sensitivity: 'base'});
+const clean = s => String(s ?? '').trim().replace(/\s+/g, ' ');
+const plural = (n, w) => n + ' ' + w + (n === 1 ? '' : 's');
+function toast(msg, label, fn){
+  const t = $('#toast'); t.textContent = msg; t.style.display = 'flex'; clearTimeout(toast.t);
+  if(label){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn sm'; b.textContent = label; b.onclick = () => { t.style.display = 'none'; fn(); }; t.appendChild(b); }
+  toast.t = setTimeout(() => t.style.display = 'none', label ? 15000 : 4000);
+}
+function who(id){
+  if(!id) return '';
+  if(Store.kind !== 'claude') return id;
+  if(S.names[id] !== undefined) return S.names[id] || 'Someone';
+  S.names[id] = '';
+  Store.name(id).then(n => { if(n){ S.names[id] = n; schedule(); } });
+  return 'Someone';
+}
+function dbMsg(e){
+  const c = e && e.code;
+  if(c === 'gas') return 'Not saved. ' + (e.message || 'Google Sheets did not answer.');
+  if(c === 'invalid_argument') return 'This was not saved. You may have view-only access to this register.';
+  if(c === 'quota_exceeded') return 'The register is full. Delete old records to add more.';
+  if(c === 'resource_exhausted') return 'Too many changes at once. Wait a few seconds and try again.';
+  return 'Could not reach the register. Check your connection and try again.';
+}
+
+/* ---------- data stores: Claude page database, or Google Sheets through Apps Script ---------- */
+function claudeStore(){
+  let db, user, files, downloads; const chains = {};
+  const queue = (path, fn) => { const p = (chains[path] || Promise.resolve()).catch(() => {}).then(fn); chains[path] = p; return p; };
+  const retry = async fn => { for(let i = 0; ; i++){ try { return await fn(); } catch(e){ if(i >= 5 || !['resource_exhausted', 'unavailable'].includes(e && e.code)) throw e; await new Promise(r => setTimeout(r, 1200 * (i + 1) + Math.random() * 500)); } } };
+  const w = (path, fn) => queue(path, () => retry(fn));
+  return {kind: 'claude',
+    async start(onData, onErr){
+      const C = window.claude, use = n => (C && C.use) ? C.use(n).catch(() => null) : Promise.resolve(null);
+      [db, user, files, downloads] = await Promise.all(['db', 'user', 'assets', 'downloads'].map(use));
+      const caps = {me: null, canWrite: true, canUpload: !!files, canDownload: !!downloads};
+      if(user){ try { caps.me = await user.id(); } catch(e){} try { caps.canWrite = (await user.can('data.write')) !== false; } catch(e){} }
+      if(!db) throw {message: 'The register cannot be opened in this view. Sign in to Claude and open the page again.'};
+      let timer = setTimeout(() => onData({slow: true}), 10000);
+      const done = () => { if(timer){ clearTimeout(timer); timer = 0; onData({slow: false}); } };
+      db.collection('assets').limit(1000).onSnapshot(s => { onData({assets: s.docs.map(d => d.data())}); if(!s.metadata.fromCache) done(); }, e => { done(); onErr(e); });
+      db.collection('audits').limit(240).onSnapshot(s => onData({audits: Object.fromEntries(s.docs.map(d => [d.id, d.data()]))}), () => {});
+      db.doc('meta/masters').onSnapshot(d => onData({masters: d.exists ? d.data() : null}), () => {});
+      return caps;
+    },
+    name: id => (user && user.profiles) ? user.profiles([id]).then(ps => (ps && ps[id] && ps[id].name) || '').catch(() => '') : Promise.resolve(''),
+    async putAssets(arr, prog){
+      const q = [...arr]; let fail = null, n = 0;
+      const worker = async () => { while(q.length && !fail){ const a = q.shift(); try { await w('assets/' + a.no, () => db.doc('assets/' + a.no).set(a)); prog && prog(++n); } catch(e){ fail = e; } } };
+      await Promise.all([worker(), worker(), worker()]); if(fail) throw fail;
+    },
+    delAsset: no => w('assets/' + no, () => db.doc('assets/' + no).delete()),
+    auditWrite: (ym, patch, create) => w('audits/' + ym, () => create ? db.doc('audits/' + ym).set(patch) : db.doc('audits/' + ym).update(patch)),
+    putMasters: m => w('meta/masters', () => db.doc('meta/masters').set(m)),
+    async upload(f){ const r = await files.upload(f); return {id: r.id, name: f.name, size: r.sizeBytes || f.size, type: r.contentType || f.type}; },
+    delFile: f => files ? files.delete(f.id).catch(() => {}) : Promise.resolve(),
+    download: (filename, data) => downloads.save({filename, data})
+  };
+}
+function gasStore(){
+  const call = (fn, ...a) => new Promise((res, rej) => google.script.run.withSuccessHandler(r => res(r ? JSON.parse(r) : null)).withFailureHandler(e => rej({code: 'gas', message: (e && e.message) || String(e)}))[fn](...a));
+  let onD, seq = 0;
+  const w = p => { seq++; return p.finally(() => { seq++; }); };
+  const refresh = async () => { const s = seq, d = await call('apiGetAll'); if(s === seq) onD({assets: d.assets, audits: d.audits, masters: d.masters}); return d; };
+  return {kind: 'gas', refresh,
+    async start(onData){
+      onD = onData; const d = await refresh();
+      setInterval(() => { if(!document.hidden) refresh().catch(() => {}); }, 25000);
+      let name = d.me || ''; if(!name){ try { name = localStorage.getItem('assetPortalName') || ''; } catch(e){} }
+      return {me: name, needName: !d.me, canWrite: true, canUpload: true, canDownload: true};
+    },
+    putAssets: (arr, prog) => w(call('apiSaveAssets', JSON.stringify(arr))).then(() => { prog && prog(arr.length); }),
+    delAsset: no => w(call('apiDeleteAsset', String(no))),
+    auditWrite: (ym, patch, create) => w(call('apiAuditWrite', ym, JSON.stringify(patch), !!create)),
+    putMasters: m => w(call('apiSaveMasters', JSON.stringify(m))),
+    upload: f => new Promise((res, rej) => {
+      if(f.size > 10 * 1024 * 1024) return rej({code: 'gas', message: 'File is over 10 MB.'});
+      const r = new FileReader(); r.onerror = () => rej({code: 'gas', message: 'File could not be read.'});
+      r.onload = () => call('apiUpload', f.name, f.type || 'application/octet-stream', String(r.result).split(',')[1]).then(res, rej); r.readAsDataURL(f);
+    }),
+    delFile: f => call('apiDeleteFile', f.id).catch(() => {}),
+    download: async (filename, data) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], {type: 'text/csv'})); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); }
+  };
+}
+
+/* ---------- start ---------- */
+async function start(){
+  Store = (typeof google !== 'undefined' && google.script && google.script.run) ? gasStore() : claudeStore();
+  route(); render();
+  try {
+    const caps = await Store.start(d => {
+      if(d.assets){ S.assets = new Map(d.assets.map(a => [String(a.no), a])); S.loaded = true; }
+      if(d.audits) S.audits = new Map(Object.entries(d.audits));
+      if('masters' in d) S.masters = d.masters;
+      if('slow' in d) S.slow = d.slow;
+      schedule();
+    }, e => { S.loaded = true; S.err = dbMsg(e); render(); });
+    ({me, canWrite, canUpload, canDownload} = caps);
+    if(caps.needName){ const i = $('#whoami'); i.hidden = false; i.value = me || ''; }
+    $('#btnBulk').hidden = !canWrite; schedule();
+  } catch(e){ S.err = e.message || dbMsg(e); S.loaded = true; render(); }
+}
+/* show the change on screen at once, then save it */
+function putAssets(arr, prog){
+  arr.forEach(a => S.assets.set(String(a.no), a)); schedule();
+  return Store.putAssets(arr, prog).catch(e => { toast(dbMsg(e)); if(Store.refresh) Store.refresh().catch(() => {}); throw e; });
+}
+function auditWrite(patch, create){
+  const ym = S.month, cur = S.audits.get(ym) || {};
+  const merged = create ? patch : {...cur, ...patch, checks: {...(cur.checks || {}), ...(patch.checks || {})}};
+  S.audits.set(ym, merged); schedule();
+  return Store.auditWrite(ym, patch, create).catch(e => { toast(dbMsg(e)); if(Store.refresh) Store.refresh().catch(() => {}); });
+}
+function saveMasters(m){ S.masters = m; schedule(); return Store.putMasters(m).catch(e => toast(dbMsg(e))); }
+
+/* ---------- detail fields per category ---------- */
+const PC = ['Processor', 'RAM (GB)', 'SSD (GB)', 'HDD (GB)', 'Graphics card', 'Graphics memory (GB)', 'Operating system'];
+function defaultSpecs(cat){
+  const c = String(cat || '').toLowerCase();
+  if(/bag|cover|case/.test(c)) return [];
+  if(/laptop|notebook/.test(c)) return [...PC, 'Screen size (inch)'];
+  if(/cpu|computer|desktop|server/.test(c)) return PC;
+  if(/monitor|television|tv|display/.test(c)) return ['Screen size (inch)', 'Resolution', 'Ports'];
+  if(/phone|mobile|tablet/.test(c)) return ['IMEI 1', 'IMEI 2', 'RAM (GB)', 'Storage (GB)'];
+  if(/printer|scanner/.test(c)) return ['Printer type', 'Colour or mono', 'Connectivity'];
+  if(/\bups\b|inverter/.test(c)) return ['Capacity (VA)', 'Battery replaced on'];
+  if(/web ?cam|camera/.test(c)) return ['Resolution'];
+  if(/wi-?fi|lan|router|switch/.test(c)) return ['Speed / band'];
+  if(/headphone|earphone|keyboard|mouse|sound/.test(c)) return ['Wired or wireless'];
+  if(/charger/.test(c)) return ['Output (W)', 'Connector'];
+  if(/cable/.test(c)) return ['Connector', 'Length (m)'];
+  return [];
+}
+const hasEmoji = t => /\p{Extended_Pictographic}/u.test(String(t));
+const EMOJI = [[/bag|backpack/, '🎒'], [/laptop|notebook/, '💻'], [/cpu|computer|desktop|cabinet|server/, '🖥'], [/monitor|television|tv|display/, '📺'], [/tablet|ipad/, '📱'],
+  [/printer|scanner/, '🖨'], [/keyboard/, '⌨️'], [/mouse/, '🖱'], [/headphone|headset/, '🎧'], [/earphone|earbud/, '🎶'], [/phone|mobile/, '📲'], [/sound|speaker/, '🔊'], [/web ?cam|camera/, '🎥'], [/calculator/, '🔢'],
+  [/wi-?fi|wireless adapter/, '📶'], [/lan|router|switch|network/, '🌐'], [/\bups\b|inverter/, '⚡'], [/spike|surge|extension/, '🛡'], [/cable|wire/, '🔗'], [/charger|power bank|battery/, '🔋'], [/plug|socket/, '🔌'],
+  [/pen ?drive|hard ?disk|hdd|ssd|storage/, '💾'], [/chair|table|desk|furniture/, '🪑'], [/equipment|tool/, '🧰']];
+const emojiFor = cat => { const c = String(cat).toLowerCase(); return (EMOJI.find(([re]) => re.test(c)) || [0, '📦'])[1]; };
+function specFields(cat){ const m = S.masters && S.masters.specs; return (m && m[cat]) || defaultSpecs(cat); }
+const specLine = a => Object.entries(a.specs || {}).map(([k, v]) => k + ': ' + v).join(' · ');
+/* read what the old description already says, so nobody retypes it */
+function guessSpecs(a){
+  const f = specFields(a.cat), d = String(a.desc || ''), o = {}, gb = m => m ? String(Number(m[1]) * (/tb/i.test(m[2] || '') ? 1000 : 1)) : '';
+  const put = (k, v) => { if(v && f.includes(k)) o[k] = v; };
+  if(/^(i[3579]|ryzen|pentium|celeron|core|xeon|m[1-4])\b/i.test(a.model || '')) put('Processor', a.model);
+  put('RAM (GB)', (d.match(/^\s*(\d+)\s*GB/i) || [])[1]);
+  put('SSD (GB)', gb(d.match(/(\d+)\s*(TB|GB)?\s*SSD/i))); put('HDD (GB)', gb(d.match(/(\d+)\s*(TB|GB)?\s*HDD/i)));
+  const im = d.match(/\d{15}/g) || []; put('IMEI 1', im[0]); put('IMEI 2', im[1]);
+  return o;
+}
+function readSpecs(){ const o = {}; document.querySelectorAll('#f_specs input').forEach(i => { const v = clean(i.value); if(v) o[i.dataset.k] = v; }); return o; }
+function renderSpecs(vals, guessed){
+  const cur = vals || readSpecs(), fields = [...new Set([...specFields(clean($('#f_cat').value)), ...Object.keys(cur)])];
+  $('#f_specs').innerHTML = fields.map((k, i) => `<div class="f"><label for="sp_${i}">${esc(k)}</label><input id="sp_${i}" data-k="${esc(k)}" value="${esc(cur[k] ?? '')}"></div>`).join('') +
+    (guessed ? '<div class="f"><span></span><span class="note">Filled from the description. Check it and press Save to keep it.</span></div>' : '');
+}
+
+/* ---------- masters ---------- */
+function mastersNow(){
+  const m = S.masters || {}, all = list(), out = {};
+  for(const [type, key] of Object.entries(MK)) if(type !== 'employees') out[type] = [...new Set([...(m[type] || []), ...all.map(a => a[key]).filter(Boolean)])].sort(cmp);
+  const em = new Map((m.employees || []).map(e => [e.name, {...e}])), depts = {};
+  all.forEach(a => { if(a.emp){ if(!em.has(a.emp)) em.set(a.emp, {name: a.emp, dept: '', active: true}); if(a.dept){ const d = depts[a.emp] = depts[a.emp] || {}; d[a.dept] = (d[a.dept] || 0) + 1; } } });
+  out.specs = {...(m.specs || {})};
+  out.employees = [...em.values()].map(e => ({name: e.name, dept: e.dept || Object.entries(depts[e.name] || {}).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || '', active: e.active !== false})).sort((a, b) => cmp(a.name, b.name));
+  return out;
+}
+const empOf = name => M.employees.find(e => e.name.toLowerCase() === String(name).toLowerCase());
+function usedCount(type){ const m = new Map(); list().forEach(a => { const v = a[MK[type]]; if(v && (type !== 'employees' || inScope(a))) m.set(v, (m.get(v) || 0) + 1); }); return m; }
+function refreshLists(){
+  const set = (id, vals) => { $('#l_' + id).innerHTML = vals.map(v => `<option value="${esc(v)}">`).join(''); };
+  set('vendor', M.vendors); set('cat', M.categories); set('make', M.makes); set('dept', M.departments);
+  set('emp', M.employees.filter(e => e.active).map(e => e.name));
+}
+function ask(title, value, note, listId){
+  return new Promise(res => {
+    $('#askTitle').textContent = title; $('#askNote').textContent = note || ''; const i = $('#askVal'); i.value = value || '';
+    if(listId) i.setAttribute('list', listId); else i.removeAttribute('list');
+    ask.done = v => { ask.done = null; $('#ask').close(); res(v); };
+    $('#ask').showModal(); i.focus(); i.select();
+  });
+}
+
+/* ---------- rendering ---------- */
+const VIEWFN = {dashboard: () => vDashboard(), assets: () => vAssets(), people: () => vPeople(), audit: () => vAudit(), masters: () => vMasters()};
+let pending = 0;
+function schedule(){ clearTimeout(pending); pending = setTimeout(render, 120); }
+function route(v){
+  v = v || location.hash.replace('#', '');
+  S.view = VIEWS.includes(v) ? v : 'dashboard';
+  document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.view === S.view));
+}
+function go(v){ route(v); try { if(location.hash !== '#' + S.view) history.replaceState(null, '', '#' + S.view); } catch(e){} render.force = true; render(); }
+function render(){
+  const main = $('#main'), ae = document.activeElement;
+  // do not rebuild the page under someone who is typing; redraw when they leave the field
+  if(ae && main.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.type !== 'checkbox' && !render.force){ render.wait = true; return; }
+  render.force = false; render.wait = false;
+  const keep = ae && ae.id && main.contains(ae) ? {id: ae.id, s: ae.selectionStart} : null;
+  M = mastersNow(); refreshLists();
+  let h = '';
+  if(S.err) h += `<div class="banner bad"><p>${esc(S.err)}</p></div>`;
+  if(S.slow) h += `<div class="banner warn"><p>The register is taking long to answer. What you see may be out of date.</p></div>`;
+  if(!S.loaded) h += '<p class="note">Loading the asset register…</p>';
+  else if(!S.assets.size || S.importing) h += emptyState();
+  if(S.loaded && (S.assets.size || S.view === 'masters')) h += VIEWFN[S.view]();
+  main.innerHTML = h;
+  if(keep){ const el = document.getElementById(keep.id); if(el){ el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch(e){} } }
+  if($('#dlg').open) renderExtra();
+  if($('#bulk').open) drawBulk();
+}
+function softRender(){
+  const cur = $('#vbody'); if(!cur) { render.force = true; return render(); }
+  M = mastersNow(); const t = document.createElement('template'); t.innerHTML = VIEWFN[S.view]();
+  const nb = t.content.querySelector('#vbody'); if(nb) cur.innerHTML = nb.innerHTML;
+}
+function emptyState(){
+  if(S.importing) return `<div class="banner"><p><b>Loading your asset list.</b> ${S.importing.done} of ${S.importing.total} saved. Keep this page open.</p><div class="prog" style="flex:1 1 200px"><i class="ok" style="width:${100 * S.importing.done / S.importing.total}%"></i></div></div>`;
+  if(!canWrite) return '<div class="banner"><p><b>The register is empty.</b> Ask the owner to load the asset list.</p></div>';
+  return `<div class="banner"><p><b>The register is empty.</b> ${Store.kind === 'gas' ? 'Import your asset list from Excel or CSV to fill the Google Sheet.' : 'Your saved asset list is ready to load.'}</p>
+    ${Store.kind === 'gas' ? '' : '<button class="btn primary" data-act="importSeed">Load the saved asset list</button>'}
+    <button class="btn${Store.kind === 'gas' ? ' primary' : ''}" data-act="importXls">Import an Excel file</button><button class="btn" data-act="newAsset">Add an asset by hand</button></div>`;
+}
+function pill(st){ return `<span class="pill ${PILL[st] ?? ''}">${esc(st || 'No status')}</span>`; }
+function bars(counts, max){
+  return counts.map(([k, n]) => `<div class="hbar"><span>${esc(k || 'Not set')}</span><div class="t"><i style="width:${100 * n / max}%"></i></div><span class="num">${n}</span></div>`).join('');
+}
+function tally(key, src = list()){
+  const m = new Map(); src.forEach(a => m.set(a[key] || '', (m.get(a[key] || '') || 0) + 1));
+  return [...m.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+/* ---------- audit maths ---------- */
+function auditStats(ym){
+  const au = S.audits.get(ym);
+  if(au && au.status === 'closed' && au.summary) return {...au.summary, closed: true, exists: true};
+  const checks = (au && au.checks) || {}; const st = {total: 0, ok: 0, damaged: 0, missing: 0, exists: !!au, closed: false};
+  list().filter(inScope).forEach(a => { st.total++; const r = checks[a.no] && checks[a.no].r; if(RES[r]) st[r]++; });
+  st.pending = st.total - st.ok - st.damaged - st.missing; return st;
+}
+function progBar(st){
+  const w = n => (st.total ? 100 * n / st.total : 0) + '%';
+  return `<div class="prog" title="${st.ok} found, ${st.damaged} damaged, ${st.missing} missing, ${st.pending} not checked"><i class="ok" style="width:${w(st.ok)}"></i><i class="dm" style="width:${w(st.damaged)}"></i><i class="ms" style="width:${w(st.missing)}"></i></div>`;
+}
+
+/* ---------- dashboard ---------- */
+function vDashboard(){
+  const all = list(), by = s => all.filter(a => a.status === s).length;
+  const cost = all.filter(inScope).reduce((t, a) => t + costOf(a), 0), book = all.filter(inScope).reduce((t, a) => t + bookValue(a), 0);
+  const ym = ymOf(new Date()), st = auditStats(ym);
+  const now = new Date(), daysLeft = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate() - now.getDate();
+  const cats = tally('cat').slice(0, 12), depts = tally('dept', all.filter(a => a.status === 'In Service'));
+  const ser = new Map(); all.forEach(a => { if(a.serial){ const k = a.serial.toUpperCase(); ser.set(k, [...(ser.get(k) || []), a]); } });
+  const dups = [...ser.values()].filter(v => v.length > 1);
+  const noOwner = all.filter(a => a.status === 'In Service' && !a.emp);
+  const depEnd = all.filter(a => inScope(a) && a.ddate && a.ddate <= today() && Number(a.life) > 0);
+  const left = M.employees.filter(e => !e.active && all.some(a => a.emp === e.name && inScope(a)));
+  const prevYm = ymOf(new Date(now.getFullYear(), now.getMonth() - 1, 1)), prev = S.audits.get(prevYm);
+  const lastClosed = [...S.audits.entries()].filter(([, a]) => a.status === 'closed').sort((a, b) => b[0].localeCompare(a[0]))[0];
+  const flagged = lastClosed ? Object.entries(lastClosed[1].checks || {}).filter(([, c]) => c.r === 'missing' || c.r === 'damaged') : [];
+  const lnk = a => `<a class="lnk num" data-act="open" data-no="${a.no}">${a.no}</a>`;
+  const issues = [];
+  if(left.length) issues.push(`<li><span class="pill bad">Handover</span> ${left.map(e => `<a class="lnk" data-act="handover" data-emp="${esc(e.name)}">${esc(e.name)}</a>`).join(', ')} ${left.length > 1 ? 'have' : 'has'} left but still ${left.length > 1 ? 'hold' : 'holds'} assets.</li>`);
+  if(prev && prev.status !== 'closed') issues.push(`<li><span class="pill warn">Audit</span> ${monthName(prevYm)} audit was started but never closed. <a class="lnk" data-act="goAudit" data-ym="${prevYm}">Open it</a></li>`);
+  if(flagged.length) issues.push(`<li><span class="pill bad">Audit</span> ${plural(flagged.length, 'asset')} missing or damaged in the ${monthName(lastClosed[0])} audit: ${flagged.slice(0, 12).map(([no]) => lnk({no: esc(no)})).join(' ')}</li>`);
+  if(noOwner.length) issues.push(`<li><span class="pill warn">Tracking</span> ${plural(noOwner.length, 'asset')} In Service with no employee: ${noOwner.slice(0, 12).map(lnk).join(' ')}</li>`);
+  if(dups.length) issues.push(`<li><span class="pill warn">Data</span> ${plural(dups.length, 'serial number')} used on more than one asset: ${dups.slice(0, 8).map(v => v.map(lnk).join(' = ')).join(', ')}${dups.length > 8 ? ' and more' : ''}</li>`);
+  if(depEnd.length) issues.push(`<li><span class="pill">Depreciation</span> ${plural(depEnd.length, 'asset')} past the depreciable date.</li>`);
+  const moves = []; all.forEach(a => (a.log || []).forEach(l => moves.push({...l, no: a.no, cat: a.cat})));
+  moves.sort((a, b) => String(b.t).localeCompare(String(a.t)));
+  const months = [...S.audits.keys()].sort().reverse().slice(0, 6);
+  return `
+  <div class="tiles">
+    <div class="tile"><b>${all.length}</b><span>Assets on the register</span></div>
+    <div class="tile"><b>${by('In Service')}</b><span>In service</span></div>
+    <div class="tile"><b>${by('In Stock')}</b><span>In stock</span></div>
+    <div class="tile"><b>${by('Under Repair')}</b><span>Under repair</span></div>
+    <div class="tile"><b>${by('Discard') + by('Lost')}</b><span>Discarded or lost</span></div>
+    <div class="tile"><b>${money(Math.round(cost))}</b><span>Business cost, active assets</span></div>
+    <div class="tile"><b>${money(Math.round(book))}</b><span>Book value today</span></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h2>${monthName(ym)} audit</h2>
+      ${st.exists ? `${progBar(st)}<p style="margin:10px 0"><b class="num">${st.total - st.pending}</b> of <b class="num">${st.total}</b> checked. ${st.missing} missing, ${st.damaged} damaged. ${st.closed ? 'Audit closed.' : `${st.pending} still to check, ${plural(daysLeft, 'day')} left this month.`}</p>`
+        : `<p style="margin:0 0 10px">Not started. ${st.total} assets to check, ${plural(daysLeft, 'day')} left this month.</p>`}
+      <button class="btn primary" data-act="goAudit" data-ym="${ym}">${st.exists ? (st.closed ? 'View report' : 'Continue audit') : 'Start this month’s audit'}</button>
+      ${months.length ? `<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Month</th><th>Progress</th><th class="r">Missing</th><th class="r">Damaged</th><th>State</th></tr></thead><tbody>${months.map(m => { const s = auditStats(m); return `<tr class="click" data-act="goAudit" data-ym="${m}"><td>${monthName(m)}</td><td style="min-width:110px">${progBar(s)}</td><td class="r num">${s.missing}</td><td class="r num">${s.damaged}</td><td>${s.closed ? '<span class="pill ok">Closed</span>' : '<span class="pill warn">Open</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+    </div>
+    <div class="card"><h2>Needs attention</h2>${issues.length ? `<ul class="plain">${issues.join('')}</ul>` : '<p class="note" style="margin:0">Nothing to fix right now.</p>'}</div>
+    <div class="card"><h2>Assets by category</h2>${bars(cats, cats[0] ? cats[0][1] : 1)}</div>
+    <div class="card"><h2>In-service assets by department</h2>${bars(depts, depts[0] ? depts[0][1] : 1)}</div>
+  </div>
+  <div class="card"><h2>Recent movements</h2>${moves.length ? `<ul class="tl">${moves.slice(0, 15).map(l => `<li><time>${dmy(l.t)}</time><span>${lnk(l)} ${esc(l.cat)}: ${esc(l.text)} <span class="sub">${esc(who(l.by))}</span></span></li>`).join('')}</ul>` : '<p class="note" style="margin:0">Every assignment, return, transfer and status change you save shows up here.</p>'}</div>`;
+}
+
+/* ---------- assets ---------- */
+function filtered(){
+  const q = S.q.trim().toLowerCase();
+  let r = list().filter(a => (!S.fStatus || a.status === S.fStatus) && (!S.fCat || a.cat === S.fCat) && (!S.fDept || a.dept === S.fDept) &&
+    (!q || [a.no, a.vendor, a.cat, a.dept, a.emp, a.desc, a.make, a.model, a.serial, a.barcode, a.remark, specLine(a)].join(' ').toLowerCase().includes(q)));
+  const k = S.sort, num = k === 'no' || k === 'cost';
+  r.sort((a, b) => { const x = k === 'cost' ? costOf(a) : a[k], y = k === 'cost' ? costOf(b) : b[k]; return S.dir * (num ? (x || 0) - (y || 0) : String(x || '').localeCompare(String(y || ''))) || a.no - b.no; });
+  return r;
+}
+function opts(vals, cur, any){ return `<option value="">${any}</option>` + vals.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join(''); }
+function vAssets(){
+  const rows = filtered(), th = (k, label, cls = '') => `<th data-sort="${k}" class="${cls}">${label}${S.sort === k ? (S.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  [...S.sel].forEach(no => { if(!S.assets.has(no)) S.sel.delete(no); });
+  const allOn = rows.length && rows.every(a => S.sel.has(String(a.no)));
+  return `
+  <div class="bar">
+    <input id="q" class="grow" type="search" placeholder="Search asset no, serial, employee, make, model…" value="${esc(S.q)}" aria-label="Search assets">
+    <select id="fStatus" aria-label="Status">${opts(STATUSES, S.fStatus, 'All statuses')}</select>
+    <select id="fCat" aria-label="Category">${opts(M.categories, S.fCat, 'All categories')}</select>
+    <select id="fDept" aria-label="Department">${opts(M.departments, S.fDept, 'All departments')}</select>
+    <div class="right">${canWrite ? '<button class="btn" data-act="importXls">Import Excel</button>' : ''}${canDownload ? '<button class="btn" data-act="exportAssets">Export CSV</button>' : ''}${canWrite ? '<button class="btn primary" data-act="newAsset">New asset</button>' : ''}</div>
+  </div>
+  <div id="vbody" class="vb">${S.sel.size && canWrite ? `<div class="bar selbar"><b>${S.sel.size} selected</b><button class="btn primary" data-act="bulkSel" data-a="assign">Assign or transfer</button><button class="btn" data-act="bulkSel" data-a="return">Return to stock</button><button class="btn" data-act="bulkSel" data-a="status">Change status</button><button class="btn" data-act="clearSel">Clear</button></div>`
+    : `<div class="note">${rows.length} of ${S.assets.size} assets. Business cost of these: ${money(rows.reduce((t, a) => t + costOf(a), 0))}.${canWrite ? ' Tick assets to assign, return or change many at once.' : ''}</div>`}
+  <div class="tablewrap"><table class="rt"><thead><tr>${canWrite ? `<th class="ck"><input type="checkbox" id="selAll"${allOn ? ' checked' : ''} aria-label="Select all shown"></th>` : ''}${th('no', 'Asset No')}${th('cat', 'Category')}<th>Make / Model</th>${th('serial', 'Serial No')}${th('status', 'Status')}${th('emp', 'Assigned to')}${th('dept', 'Department')}${th('pdate', 'Purchased')}${th('cost', 'Cost', 'r')}</tr></thead>
+  <tbody>${rows.map(a => `<tr class="click" data-act="open" data-no="${a.no}">${canWrite ? `<td class="ck m1"><input type="checkbox" data-sel="${a.no}"${S.sel.has(String(a.no)) ? ' checked' : ''} aria-label="Select asset ${a.no}"></td>` : ''}<td class="num m2"><b>${a.no}</b></td><td class="m5 full">${esc(a.cat)}${a.desc ? `<div class="sub">${esc(a.desc)}</div>` : ''}${specLine(a) ? `<div class="sub">${esc(specLine(a))}</div>` : ''}</td><td class="m6">${esc([a.make, a.model].filter(Boolean).join(' '))}</td><td class="num m7" data-l="S/N">${esc(a.serial)}</td><td class="m3">${pill(a.status)}</td><td class="m8" data-l="With">${esc(a.emp)}</td><td class="m9">${esc(a.dept)}</td><td class="num mh">${dmy(a.pdate)}</td><td class="r num m4 end">${money(costOf(a))}</td></tr>`).join('') || '<tr><td colspan="10" class="note">No asset matches these filters.</td></tr>'}</tbody></table></div></div>`;
+}
+
+/* ---------- who has what ---------- */
+function vPeople(){
+  const q = S.pq.trim().toLowerCase(), g = new Map();
+  list().filter(a => a.emp && inScope(a)).forEach(a => g.set(a.emp, [...(g.get(a.emp) || []), a]));
+  const people = [...g.entries()].filter(([n, as]) => !q || n.toLowerCase().includes(q) || as.some(a => (a.dept || '').toLowerCase().includes(q))).sort((a, b) => cmp(a[0], b[0]));
+  return `<div class="bar"><input id="pq" class="grow" type="search" placeholder="Search employee or department" value="${esc(S.pq)}" aria-label="Search people"></div>
+  <div id="vbody" class="vb"><span class="note">${people.length} people hold ${people.reduce((t, [, as]) => t + as.length, 0)} assets</span><div class="tablewrap"><table class="rt"><thead><tr><th>Asset No</th><th>Category</th><th>Make / Model</th><th>Serial No</th><th>Status</th><th>Remark</th></tr></thead><tbody>
+  ${people.map(([n, as]) => { const e = empOf(n); return `<tr class="grp"><td colspan="6"><div class="bar"><span>${esc(n)} ${e && !e.active ? '<span class="pill bad">Left</span>' : ''} <span class="sub">${esc([...new Set(as.map(a => a.dept).filter(Boolean))].join(', '))} · ${plural(as.length, 'asset')} · ${money(as.reduce((t, a) => t + costOf(a), 0))}</span></span>
+      ${canWrite ? `<span class="right"><button class="btn sm" data-act="assignTo" data-emp="${esc(n)}">Assign more</button><button class="btn sm" data-act="handover" data-emp="${esc(n)}">Employee leaving / take back</button></span>` : ''}</div></td></tr>` +
+    as.sort((a, b) => a.no - b.no).map(a => `<tr class="click" data-act="open" data-no="${a.no}"><td class="num"><b>${a.no}</b></td><td>${esc(a.cat)}</td><td>${esc([a.make, a.model].filter(Boolean).join(' '))}</td><td class="num" data-l="S/N">${esc(a.serial)}</td><td>${pill(a.status)}</td><td class="full">${esc(a.remark)}</td></tr>`).join(''); }).join('') || '<tr><td colspan="6" class="note">Nobody matches.</td></tr>'}
+  </tbody></table></div></div>`;
+}
+
+/* ---------- masters ---------- */
+function vMasters(){
+  const cnt = usedCount('employees'), q = S.mq.trim().toLowerCase();
+  const emps = M.employees.filter(e => !q || (e.name + ' ' + e.dept).toLowerCase().includes(q));
+  const simple = type => { const c = usedCount(type);
+    return `<div class="card"><h2>${MNAME[type]} master <span class="sub">${M[type].length}</span></h2>
+    ${canWrite ? `<form class="bar" data-madd="${type}" style="margin-bottom:10px"><input id="ma_${type}" class="grow" placeholder="New ${MNAME[type].toLowerCase()}" aria-label="New ${MNAME[type].toLowerCase()}"><button class="btn">Add</button></form>` : ''}
+    ${type === 'categories' && canWrite && M.categories.some(c => !hasEmoji(c)) ? `<button class="btn sm" data-act="mEmoji" style="margin-bottom:10px">Add an emoji to the ${M.categories.filter(c => !hasEmoji(c)).length} without one</button>` : ''}
+    <div class="mlist">${M[type].map(v => `<div><span>${esc(v)}</span><span class="sub num">${c.get(v) || 0}</span>${canWrite ? `${type === 'categories' ? `<button class="btn sm" data-act="mFields" data-name="${esc(v)}">Fields (${specFields(v).length})</button>` : ''}<button class="btn sm" data-act="mRename" data-type="${type}" data-name="${esc(v)}">Rename</button><button class="btn sm danger" data-act="mRemove" data-type="${type}" data-name="${esc(v)}">Remove</button>` : ''}</div>`).join('') || '<div><span class="note">Nothing yet.</span></div>'}</div></div>`; };
+  return `<p class="note" style="margin:0">Masters fill every pick list in the portal, so nobody types the same name twice. The number beside each entry is how many assets use it. Renaming an entry updates those assets too.</p>
+  <div class="card"><div class="bar" style="margin-bottom:10px"><h2 style="margin:0">Employee master <span class="sub">${M.employees.filter(e => e.active).length} active</span></h2><input id="mq" class="grow" type="search" placeholder="Search employees" value="${esc(S.mq)}" aria-label="Search employees"></div>
+    ${canWrite ? `<form class="bar" data-madd="employees" style="margin-bottom:10px"><input id="ma_employees" class="grow" placeholder="New employee name" aria-label="New employee name"><input id="ma_empdept" list="l_dept" placeholder="Department" aria-label="Department"><button class="btn primary">Add employee</button></form>` : ''}
+    <div class="scroll" id="vbody"><table class="rt"><thead><tr><th>Employee</th><th>Department</th><th class="r">Assets held</th><th>State</th><th></th></tr></thead><tbody>
+    ${emps.map(e => `<tr class="${e.active ? '' : 'off'}"><td><b>${esc(e.name)}</b></td><td>${esc(e.dept)}</td><td class="r num" data-l="Assets">${cnt.get(e.name) || 0}</td><td>${e.active ? '<span class="pill ok">Active</span>' : '<span class="pill">Left</span>'}</td>
+      <td class="full">${canWrite ? `<div class="bar acts" style="justify-content:flex-end;gap:6px"><button class="btn sm" data-act="assignTo" data-emp="${esc(e.name)}">Assign assets</button><button class="btn sm" data-act="mRename" data-type="employees" data-name="${esc(e.name)}">Rename</button><button class="btn sm" data-act="mDept" data-name="${esc(e.name)}">Department</button>${e.active ? `<button class="btn sm danger" data-act="mLeft" data-name="${esc(e.name)}">Mark as left</button>` : `<button class="btn sm" data-act="mBack" data-name="${esc(e.name)}">Make active</button><button class="btn sm danger" data-act="mRemove" data-type="employees" data-name="${esc(e.name)}">Remove</button>`}</div>` : ''}</td></tr>`).join('') || '<tr><td colspan="5" class="note">No employee matches.</td></tr>'}
+    </tbody></table></div></div>
+  <div class="grid g2">${simple('departments')}${simple('categories')}${simple('vendors')}${simple('makes')}</div>`;
+}
+async function mAdd(type){
+  const v = clean($('#ma_' + type).value); if(!v) return;
+  const m = clone(M);
+  if(type === 'employees'){
+    if(empOf(v)){ toast(v + ' is already in the employee master.'); return; }
+    const d = clean($('#ma_empdept').value); m.employees.push({name: v, dept: d, active: true}); if(d && !m.departments.includes(d)) m.departments.push(d);
+  } else { if(M[type].some(x => x.toLowerCase() === v.toLowerCase())){ toast(v + ' is already in the list.'); return; } m[type].push(v); }
+  render.force = true; await saveMasters(m); toast(v + ' added.');
+}
+async function mRename(type, old){
+  const v = clean(await ask('Rename ' + MNAME[type].toLowerCase(), old, 'Assets using “' + old + '” are updated too.') || ''); if(!v || v === old) return;
+  const m = clone(M), key = MK[type];
+  if(type === 'employees'){ if(empOf(v) && v.toLowerCase() !== old.toLowerCase()){ toast(v + ' already exists.'); return; } m.employees.forEach(e => { if(e.name === old) e.name = v; }); }
+  else m[type] = [...new Set(m[type].map(x => x === old ? v : x))];
+  if(type === 'categories' && m.specs[old]){ m.specs[v] = m.specs[old]; delete m.specs[old]; }
+  const ch = list().filter(a => a[key] === old).map(a => ({...clone(a), [key]: v, updatedAt: today()}));
+  if(ch.length) await putAssets(ch).catch(() => {});
+  await saveMasters(m); toast('Renamed. ' + plural(ch.length, 'asset') + ' updated.');
+}
+function mRemove(type, name){
+  const n = list().filter(a => a[MK[type]] === name).length;
+  if(n){ toast(plural(n, 'asset') + ' still use “' + name + '”. Rename it or change those assets first.'); return; }
+  const m = clone(M); if(type === 'employees') m.employees = m.employees.filter(e => e.name !== name); else m[type] = m[type].filter(x => x !== name);
+  if(type === 'categories') delete m.specs[name];
+  saveMasters(m);
+}
+function setEmp(name, patch){ const m = clone(M), e = m.employees.find(x => x.name === name); if(e) Object.assign(e, patch); return saveMasters(m); }
+
+/* ---------- assign, return, change many at once ---------- */
+function applyChange(old, ch, why){
+  const a = {...clone(old), ...ch}, notes = [];
+  if((old.emp || '') !== (a.emp || '')) notes.push(a.emp ? (old.emp ? 'Transferred from ' + old.emp + ' to ' + a.emp : 'Assigned to ' + a.emp) : 'Returned by ' + old.emp);
+  else if((old.dept || '') !== (a.dept || '')) notes.push('Department ' + (old.dept || 'none') + ' → ' + (a.dept || 'none'));
+  if((old.status || '') !== (a.status || '')) notes.push('Status ' + (old.status || 'none') + ' → ' + a.status);
+  if(notes.length || why) a.log = [...(a.log || []), {t: today(), by: me || '', text: (notes.join('. ') || 'Updated') + (why ? '. Reason: ' + why : '')}].slice(-60);
+  a.updatedAt = today(); return a;
+}
+function openBulk(o){
+  S.bulk = {action: 'assign', nos: [], from: null, ...o};
+  S.bulk.nos = [...new Set(S.bulk.nos.map(String))].filter(no => S.assets.has(no));
+  $('#b_emp').value = o.emp || ''; $('#b_dept').value = o.emp ? ((empOf(o.emp) || {}).dept || '') : '';
+  $('#b_st').innerHTML = STATUSES.map(s => `<option${s === 'Discard' ? ' selected' : ''}>${s}</option>`).join('');
+  $('#bulkTitle').textContent = o.replace ? 'Replace asset ' + o.replace : o.audit ? 'Add assets found with ' + o.emp : 'Assign or return assets'; $('#b_old').value = 'In Stock';
+  $('#b_add').value = ''; $('#b_why').value = o.why || ''; $('#b_leave').checked = !!o.leaving; $('#b_msg').textContent = '';
+  drawBulk(); if(!$('#bulk').open) $('#bulk').showModal();
+  setTimeout(() => (S.bulk.action === 'assign' && !o.emp ? $('#b_emp') : $('#b_add')).focus(), 30);
+}
+function bulkMatches(){
+  const b = S.bulk, q = $('#b_add').value.trim().toLowerCase(); if(!q) return [];
+  const rank = a => b.action === 'assign' ? (a.status === 'In Stock' ? 0 : 1) : (a.emp ? 0 : 1);
+  return list().filter(a => !b.nos.includes(String(a.no)) && String(a.no) !== String(b.replace) && (String(a.no) === q || [a.no, a.cat, a.make, a.model, a.serial, a.barcode, a.emp].join(' ').toLowerCase().includes(q)))
+    .sort((x, y) => (String(y.no) === q) - (String(x.no) === q) || rank(x) - rank(y) || x.no - y.no).slice(0, 8);
+}
+function drawBulk(){
+  const b = S.bulk; if(!b) return;
+  document.querySelectorAll('#bulk [data-act=bAction]').forEach(el => el.classList.toggle('on', el.dataset.a === b.action));
+  $('#b_assignRow').hidden = b.action !== 'assign'; $('#b_statusRow').hidden = b.action !== 'status';
+  $('#b_seg').hidden = !!(b.replace || b.audit); $('#b_replRow').hidden = !b.replace;
+  if(b.replace){ const o = S.assets.get(String(b.replace)) || {}; $('#b_replTxt').textContent = 'Asset ' + b.replace + ' · ' + [o.cat, o.make, o.model, o.serial].filter(Boolean).join(' '); }
+  const as = b.nos.map(no => S.assets.get(no)).filter(Boolean), n = as.length, emp = clean($('#b_emp').value);
+  const fromAll = b.from && list().filter(a => a.emp === b.from && inScope(a)).every(a => b.nos.includes(String(a.no)));
+  $('#b_leaveWrap').hidden = !(b.from && b.action !== 'status' && fromAll && (b.action === 'return' || emp.toLowerCase() !== b.from.toLowerCase()));
+  $('#b_leaveTxt').textContent = b.from ? b.from + ' has left the company. Mark as left and hide from the employee list.' : '';
+  $('#b_sugg').innerHTML = bulkMatches().map(a => `<button type="button" data-act="bAdd" data-no="${a.no}"><b class="num">${a.no}</b><span>${esc(a.cat)}</span><span class="sub">${esc(a.make)} ${esc(a.model)} ${esc(a.serial)}</span>${a.emp ? `<span class="sub">with ${esc(a.emp)}</span>` : ''}${pill(a.status)}</button>`).join('');
+  $('#b_list').innerHTML = `<table class="rt"><thead><tr><th>Asset No</th><th>Asset</th><th>Serial No</th><th>Now</th><th></th></tr></thead><tbody>${as.map(a => `<tr><td class="num"><b>${a.no}</b></td><td>${esc(a.cat)}<div class="sub">${esc(a.make)} ${esc(a.model)}</div></td><td class="num" data-l="S/N">${esc(a.serial)}</td><td>${a.emp ? esc(a.emp) + ' ' : ''}${pill(a.status)}</td><td class="r end"><button type="button" class="btn sm" data-act="bRemove" data-no="${a.no}">Remove</button></td></tr>`).join('') || '<tr><td colspan="5" class="note">No assets in the list yet. Scan or type above to add them.</td></tr>'}</tbody></table>`;
+  $('#b_go').textContent = b.replace ? `Replace asset ${b.replace} with ${n ? as.map(a => a.no).join(', ') : '…'}` : b.action === 'assign' ? `Assign ${plural(n, 'asset')} to ${emp || '…'}` : b.action === 'return' ? `Return ${plural(n, 'asset')} to stock` : `Set ${plural(n, 'asset')} to ${$('#b_st').value}`;
+  $('#b_go').disabled = !n || (b.action === 'assign' && !emp);
+}
+function bulkAdd(no){ const b = S.bulk; no = String(no); if(S.assets.has(no) && !b.nos.includes(no)) b.nos.unshift(no); $('#b_add').value = ''; drawBulk(); $('#b_add').focus(); }
+async function bulkGo(){
+  const b = S.bulk, why0 = clean($('#b_why').value), why = b.replace ? 'Replaces asset ' + b.replace + (why0 ? '. ' + why0 : '') : why0, olds = b.nos.map(no => S.assets.get(no)).filter(Boolean); if(!olds.length) return;
+  let emp = clean($('#b_emp').value), dept = clean($('#b_dept').value), msg;
+  if(b.action === 'assign'){
+    if(!emp){ $('#b_msg').textContent = 'Pick an employee.'; return; }
+    const known = empOf(emp); if(known){ emp = known.name; dept = dept || known.dept; }
+    const m = clone(M); let touch = false;
+    if(!known){ m.employees.push({name: emp, dept, active: true}); touch = true; } else if(!known.active || (dept && !known.dept)){ const e = m.employees.find(x => x.name === emp); e.active = true; e.dept = e.dept || dept; touch = true; }
+    if(touch) saveMasters(m);
+  }
+  const next = olds.map(o => b.action === 'assign' ? applyChange(o, {emp, dept, status: 'In Service'}, why)
+    : b.action === 'return' ? applyChange(o, {emp: '', dept: '', status: o.status === 'In Service' || !o.status ? 'In Stock' : o.status}, why)
+    : applyChange(o, {status: $('#b_st').value}, why));
+  msg = b.action === 'assign' ? plural(next.length, 'asset') + ' assigned to ' + emp + '.' : b.action === 'return' ? plural(next.length, 'asset') + ' returned to stock.' : plural(next.length, 'asset') + ' set to ' + $('#b_st').value + '.';
+  const auditOpen = b.audit && (S.audits.get(S.month) || {}).status === 'open';
+  if(b.replace){
+    const o = S.assets.get(String(b.replace)), st = $('#b_old').value;
+    if(o) next.push(applyChange(o, {emp: '', dept: '', status: st}, 'Replaced by asset ' + b.nos.join(', ') + (why0 ? '. ' + why0 : '')));
+    msg = 'Asset ' + b.replace + ' replaced with ' + b.nos.join(', ') + '. Old one set to ' + st + '.';
+  }
+  const leaving = b.from && !$('#b_leaveWrap').hidden && $('#b_leave').checked;
+  $('#b_go').disabled = true; $('#b_msg').textContent = 'Saving…';
+  try {
+    await putAssets(next);
+    if(auditOpen){ const checks = {}; b.nos.forEach(no => checks[no] = {r: 'ok', n: b.replace ? 'Replaced asset ' + b.replace + ' during audit' : 'Added during audit', by: me || '', at: today()}); await auditWrite({checks}); msg += ' Marked found in the audit.'; }
+    if(leaving){ M = mastersNow(); await setEmp(b.from, {active: false}); msg += ' ' + b.from + ' marked as left.'; }
+    S.sel.clear(); $('#bulk').close(); toast(msg); render.force = true; render();
+  } catch(e){ $('#b_msg').textContent = dbMsg(e); $('#b_go').disabled = false; }
+}
+
+/* ---------- monthly audit ---------- */
+function vAudit(){
+  const ym = S.month, au = S.audits.get(ym), st = auditStats(ym), closed = !!(au && au.status === 'closed'), checks = (au && au.checks) || {};
+  const head = `<div class="bar"><label for="aMonth" class="note">Audit month</label><input id="aMonth" type="month" value="${ym}" max="${ymOf(new Date())}">
+    ${au ? (closed ? '<span class="pill ok">Closed</span>' : '<span class="pill warn">Open</span>') : '<span class="pill">Not started</span>'}
+    <div class="right">${au && canDownload ? '<button class="btn" data-act="exportAudit">Export audit CSV</button>' : ''}
+    ${canWrite && au && !closed ? `<button class="btn primary" data-act="closeAudit">Close audit${st.pending ? ` (${st.pending} not checked)` : ''}</button>` : ''}
+    ${canWrite && closed ? '<button class="btn" data-act="reopenAudit">Reopen</button>' : ''}</div></div>`;
+  if(!au) return head + `<div class="banner"><p><b>${monthName(ym)} audit has not been started.</b> Starting it lists all ${st.total} active assets, grouped by the person holding them. Walk desk to desk and mark each one Found, Damaged or Missing.</p>${canWrite ? '<button class="btn primary" data-act="startAudit">Start audit</button>' : ''}</div>`;
+  const summary = `<div class="card"><div class="bar" style="margin-bottom:10px"><h2 style="margin:0">${monthName(ym)}</h2><span class="note">Started ${dmy(au.startedAt)} ${esc(who(au.startedBy))}${closed ? ` · Closed ${dmy(au.closedAt)} ${esc(who(au.closedBy))}` : ''}</span></div>
+    ${progBar(st)}<div class="bar" style="margin-top:10px;gap:16px"><span><b class="num">${st.ok}</b> found</span><span><b class="num">${st.damaged}</b> damaged</span><span><b class="num">${st.missing}</b> missing</span><span><b class="num">${st.pending}</b> not checked</span><span class="note">of ${st.total} assets</span></div></div>`;
+  const q = S.aq.trim().toLowerCase();
+  let rows = list().filter(a => closed ? checks[a.no] || inScope(a) : inScope(a))
+    .filter(a => (!S.aDept || a.dept === S.aDept) && (!S.aPending || !RES[(checks[a.no] || {}).r]) && (!q || [a.no, a.cat, a.emp, a.make, a.model, a.serial].join(' ').toLowerCase().includes(q)));
+  if(closed && !S.aPending && !q && !S.aDept) rows = rows.filter(a => (checks[a.no] || {}).r !== 'ok');
+  const g = new Map(); rows.forEach(a => { const k = a.emp || ''; g.set(k, [...(g.get(k) || []), a]); });
+  const groups = [...g.entries()].sort((a, b) => (a[0] === '') - (b[0] === '') || cmp(a[0], b[0]));
+  const tools = `<div class="bar">
+    ${!closed && canWrite ? '<form id="scanForm" class="bar" style="flex:1 1 340px"><input id="scan" class="num grow" placeholder="Scan or type asset no / serial" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Quick check"><button class="btn">Mark found</button></form>' : ''}
+    <input id="aq" class="grow" type="search" placeholder="Filter the list" value="${esc(S.aq)}" aria-label="Filter audit list">
+    <select id="aDept" aria-label="Department">${opts(M.departments, S.aDept, 'All departments')}</select>
+    <label class="bar" style="gap:5px"><input type="checkbox" id="aPending"${S.aPending ? ' checked' : ''}> Not checked only</label></div>`;
+  const body = groups.map(([n, as]) => {
+    const left = as.filter(a => !RES[(checks[a.no] || {}).r]).length;
+    return `<tr class="grp"><td colspan="6"><div class="bar"><span>${esc(n || 'In stock / not assigned')} <span class="sub">${as.length - left} of ${as.length} checked</span></span>${!closed && canWrite ? `<span class="right">${n ? `<button class="btn sm" data-act="audAdd" data-emp="${esc(n)}">Add asset found here</button><button class="btn sm" data-act="audNew" data-emp="${esc(n)}">New asset</button>` : ''}${left ? `<button class="btn sm" data-act="allFound" data-emp="${esc(n)}">Mark ${left} remaining as found</button>` : ''}${left < as.length ? `<button class="btn sm" data-act="clearGroup" data-emp="${esc(n)}">Clear checks</button>` : ''}</span>` : ''}</div></td></tr>` +
+      as.sort((a, b) => a.no - b.no).map(a => { const c = checks[a.no] || {};
+        return `<tr><td class="num"><a class="lnk" data-act="open" data-no="${a.no}"><b>${a.no}</b></a></td><td>${esc(a.cat)}<div class="sub">${esc(a.make)} ${esc(a.model)}</div></td><td class="num" data-l="S/N">${esc(a.serial)}</td><td class="mh">${esc(a.dept)}</td>
+        <td class="full res">${closed || !canWrite ? (RES[c.r] ? `<span class="pill ${RESPILL[c.r]}">${RES[c.r]}</span>` : '<span class="pill">Not checked</span>') : `<span class="seg" role="group" aria-label="Result for asset ${a.no}">${Object.keys(RES).map(r => `<button type="button" data-act="mark" data-no="${a.no}" data-r="${r}" class="${c.r === r ? 'on' : ''}" aria-pressed="${c.r === r}">${RES[r]}</button>`).join('')}</span>${a.emp ? ` <button type="button" class="btn sm" data-act="audReplace" data-no="${a.no}">Replace</button><button type="button" class="btn sm" data-act="audStock" data-no="${a.no}">Found in stock</button>` : ''}`}
+          ${c.at ? `<div class="sub">${dmy(c.at)} ${esc(who(c.by))}</div>` : ''}</td>
+        <td class="full">${closed || !canWrite ? esc(c.n || '') : `<input class="audnote" id="n_${a.no}" data-no="${a.no}" value="${esc(c.n || '')}" placeholder="Note" aria-label="Note for asset ${a.no}">`}</td></tr>`; }).join('');
+  }).join('');
+  return head + summary + tools + '<div id="vbody" class="vb">' + (closed && !S.aPending && !q && !S.aDept ? '<p class="note" style="margin:0">Audit report: assets that were damaged, missing or not checked. Type in the filter to see every asset.</p>' : '') +
+    `<div class="tablewrap"><table class="rt aud"><thead><tr><th>Asset No</th><th>Asset</th><th>Serial No</th><th>Department</th><th>Result</th><th style="width:26%">Note</th></tr></thead><tbody>${body || '<tr><td colspan="6" class="note">Nothing to show here.</td></tr>'}</tbody></table></div></div>`;
+}
+/* change many audit checks at once, with an Undo that puts back exactly what was there */
+function bulkCheck(upd, msg){
+  const checks = (S.audits.get(S.month) || {}).checks || {}, prev = {}, ym = S.month;
+  Object.keys(upd).forEach(no => prev[no] = checks[no] ? {...checks[no]} : {r: '', n: '', by: '', at: ''});
+  auditWrite({checks: upd});
+  toast(msg, 'Undo', () => { if(S.month === ym && (S.audits.get(ym) || {}).status === 'open') auditWrite({checks: prev}).then(() => toast('Undone.')); });
+}
+function mark(no, r, force){
+  const cur = ((S.audits.get(S.month) || {}).checks || {})[no] || {};
+  return auditWrite({checks: {[no]: {r: cur.r === r && !force ? '' : r, n: cur.n || '', by: me || '', at: today()}}});
+}
+
+/* ---------- asset dialog ---------- */
+const F = ['vendor', 'desc', 'cat', 'make', 'model', 'serial', 'barcode', 'remark', 'status', 'emp', 'dept'];
+function openAsset(no, tpl, opt){
+  const a = no == null ? null : S.assets.get(String(no));
+  if(no != null && !a){ toast('No asset with number ' + no + '.'); return; }
+  const next = list().reduce((m, x) => Math.max(m, x.no || 0), 0) + 1;
+  const cur = a ? clone(a) : {pdate: today(), life: 36, price: 0, transport: 0, ...(tpl || {}), no: next, status: 'In Stock', att: [], log: []};
+  S.editing = {isNew: !a, no: cur.no, audit: !a && !!(opt && opt.audit)};
+  $('#dlgTitle').textContent = a ? 'Asset ' + cur.no : 'New asset';
+  $('#dlgBadge').innerHTML = a ? pill(cur.status) : '';
+  $('#f_status').innerHTML = STATUSES.map(s => `<option>${s}</option>`).join('');
+  $('#f_no').value = cur.no; $('#f_pdate').value = cur.pdate || ''; $('#f_life').value = cur.life ?? ''; $('#f_price').value = cur.price ?? ''; $('#f_transport').value = cur.transport || '';
+  F.forEach(k => { $('#f_' + k).value = cur[k] || ''; }); if(!STATUSES.includes(cur.status)) $('#f_status').value = 'In Stock';
+  $('#f_why').value = ''; $('#dlgMsg').textContent = canWrite ? '' : 'You have view-only access.';
+  $('#btnSave').disabled = !canWrite; $('#btnSaveMore').hidden = !canWrite; $('#btnDel').hidden = !a || !canWrite; $('#btnDel').textContent = 'Delete'; delete $('#btnDel').dataset.sure;
+  const has = cur.specs && Object.keys(cur.specs).length, guess = has ? null : guessSpecs(cur);
+  renderSpecs(has ? cur.specs : guess, !has && Object.keys(guess).length > 0);
+  modelList(); calc(); renderExtra();
+  if(!$('#dlg').open) $('#dlg').showModal();
+  if(!a) setTimeout(() => $(tpl ? '#f_serial' : '#f_cat').focus(), 30);
+}
+function modelList(){ const mk = $('#f_make').value.trim().toLowerCase(); $('#l_model').innerHTML = [...new Set(list().filter(a => a.model && (!mk || (a.make || '').toLowerCase() === mk)).map(a => a.model))].sort(cmp).map(v => `<option value="${esc(v)}">`).join(''); }
+function calc(){
+  const life = Number($('#f_life').value) || 0, pd = $('#f_pdate').value, price = Number($('#f_price').value) || 0, tr = Number($('#f_transport').value) || 0;
+  $('#f_ddate').value = dmy(addMonths(pd, life)); $('#f_cost').value = money(price + tr);
+  $('#f_book').textContent = money(Math.round(bookValue({price, transport: tr, life, pdate: pd})));
+}
+function renderExtra(){
+  const e = S.editing; if(!e) return;
+  const a = S.assets.get(String(e.no)), att = (a && a.att) || [], log = (a && a.log) || [];
+  const aud = [...S.audits.entries()].filter(([, au]) => au.checks && au.checks[e.no] && RES[au.checks[e.no].r]).sort((x, y) => y[0].localeCompare(x[0]));
+  $('#dlgExtra').innerHTML = `
+  <div class="card"><h2>Attachments</h2>
+    ${e.isNew ? '<p class="note" style="margin:0">Save the asset first, then add the bill, warranty card or photos.</p>' : `
+    <div class="atts">${att.map((f, i) => `<div><a class="lnk" href="${esc(f.url || '/_blob/' + encodeURIComponent(f.id))}" target="_blank" rel="noopener">${esc(f.name)}</a><span class="sub">${Math.max(1, Math.round((f.size || 0) / 1024))} KB</span>${canUpload && canWrite ? `<button type="button" class="btn sm danger" data-act="delAtt" data-i="${i}">Delete</button>` : ''}</div>`).join('') || `<span class="note">${a && a.hadAtt ? 'The old system has a file for this asset. Upload it here to keep it with the record.' : 'No files yet.'}</span>`}</div>
+    ${canUpload && canWrite ? '<div class="bar" style="margin-top:10px"><button type="button" class="btn" data-act="pickFile">Upload attachments</button><span class="note">Bills, warranty cards, photos.</span></div>' : '<p class="note" style="margin:10px 0 0">Only editors of this page can upload files.</p>'}`}
+  </div>
+  <div class="card"><h2>History</h2>
+    <ul class="tl">${[...log].reverse().map(l => `<li><time>${dmy(l.t)}</time><span>${esc(l.text)} <span class="sub">${esc(who(l.by))}</span></span></li>`).join('')}
+    ${aud.map(([ym, au]) => { const c = au.checks[e.no]; return `<li><time>${esc(ym)}</time><span>Audit: <span class="pill ${RESPILL[c.r]}">${RES[c.r]}</span> ${esc(c.n || '')} <span class="sub">${esc(who(c.by))}</span></span></li>`; }).join('')}</ul>
+    ${!log.length && !aud.length ? '<p class="note" style="margin:0">Assignments, transfers, status changes and audit results for this asset appear here.</p>' : ''}
+  </div>`;
+}
+async function saveAsset(similar){
+  if(!canWrite) return;
+  const e = S.editing, old = e.isNew ? null : S.assets.get(String(e.no));
+  if(e.isNew && S.assets.has(String(e.no))){ e.no = list().reduce((m, x) => Math.max(m, x.no || 0), 0) + 1; $('#f_no').value = e.no; }
+  const ch = {no: e.no, pdate: $('#f_pdate').value, life: Number($('#f_life').value) || 0, price: Number($('#f_price').value) || 0, transport: Number($('#f_transport').value) || 0};
+  F.forEach(k => ch[k] = clean($('#f_' + k).value)); ch.remark = $('#f_remark').value.trim(); ch.desc = $('#f_desc').value.trim();
+  ch.ddate = addMonths(ch.pdate, ch.life); ch.specs = readSpecs();
+  if(!ch.cat){ $('#dlgMsg').textContent = 'Enter a category.'; $('#f_cat').focus(); return; }
+  const known = ch.emp && empOf(ch.emp); if(known){ ch.emp = known.name; ch.dept = ch.dept || known.dept; }
+  const wasFree = !old || !old.emp;
+  if(ch.emp && wasFree && ch.status === 'In Stock') ch.status = 'In Service';
+  if(!ch.emp && old && old.emp && ch.status === 'In Service') ch.status = 'In Stock';
+  const why = clean($('#f_why').value);
+  const a = old ? applyChange(old, ch, why) : {att: [], log: [{t: today(), by: me || '', text: 'Added to the register' + (ch.emp ? ', assigned to ' + ch.emp : '') + (why ? '. Reason: ' + why : '')}], ...ch, updatedAt: today()};
+  $('#btnSave').disabled = true; $('#dlgMsg').textContent = 'Saving…';
+  try {
+    await putAssets([a]); toast('Asset ' + a.no + ' saved.');
+    if(e.audit && (S.audits.get(S.month) || {}).status === 'open') auditWrite({checks: {[a.no]: {r: 'ok', n: 'New asset added during audit', by: me || '', at: today()}}});
+    if(similar) openAsset(null, {vendor: a.vendor, pdate: a.pdate, life: a.life, price: a.price, transport: a.transport, cat: a.cat, make: a.make, model: a.model, desc: a.desc, specs: Object.fromEntries(Object.entries(a.specs || {}).filter(([k]) => !/imei/i.test(k)))});
+    else openAsset(a.no);
+  } catch(err){ $('#dlgMsg').textContent = dbMsg(err); }
+  $('#btnSave').disabled = !canWrite;
+}
+async function uploadFiles(fl){
+  const e = S.editing; if(!e || e.isNew) return;
+  const added = [];
+  for(const f of fl){
+    try { $('#dlgMsg').textContent = 'Uploading ' + f.name + '…'; added.push(await Store.upload(f)); }
+    catch(err){ toast('Could not upload ' + f.name + '. ' + (err && err.code === 'gas' ? err.message : 'Use an image or PDF under 20 MB.')); }
+  }
+  $('#dlgMsg').textContent = '';
+  if(!added.length) return;
+  const cur = S.assets.get(String(e.no));
+  putAssets([{...clone(cur), att: [...(cur.att || []), ...added], updatedAt: today()}]).then(() => toast(plural(added.length, 'file') + ' attached.')).catch(() => {});
+}
+
+/* ---------- import / export ---------- */
+async function importRows(rows){
+  if(S.importing) return;
+  const fresh = rows.filter(r => !S.assets.has(String(r.no)));
+  if(!fresh.length){ toast('All ' + rows.length + ' assets in the file are already in the register.'); return; }
+  S.importing = {done: 0, total: fresh.length}; render.force = true; render();
+  let err = null;
+  try { await Store.putAssets(fresh.map(r => ({...r, updatedAt: today()})), n => { S.importing.done = n; schedule(); }); } catch(e){ err = e; }
+  if(!err) fresh.forEach(r => S.assets.set(String(r.no), r));
+  S.importing = null; render.force = true; render();
+  toast(err ? dbMsg(err) + ' Import again to continue.' : plural(fresh.length, 'asset') + ' imported.' + (rows.length > fresh.length ? ' ' + (rows.length - fresh.length) + ' were already in the register.' : ''));
+}
+async function importSeed(){
+  try { importRows(await (await fetch('seed.json')).json()); } catch(e){ toast('The Excel list could not be read. Use Import an Excel file instead.'); }
+}
+function loadXLSX(){ return window.XLSX ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+const COLS = {'asset no':'no', 'vendor':'vendor', 'pur.date':'pdate', 'purchase date':'pdate', 'duedate':'ddate', 'depreciable date':'ddate', 'depriciable date':'ddate', 'depreciable life (months)':'life', 'cost':'price', 'purchase price':'price',
+  'transport / install':'transport', 'category':'cat', 'department':'dept', 'employee':'emp', 'status':'status', 'description':'desc', 'make':'make', 'model':'model', 'serial':'serial', 'serial no':'serial', 'barcode':'barcode', 'remark':'remark', 'attachment':'_att'};
+function isoDate(v){
+  if(typeof v === 'number' && v > 0){ const d = new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000); return d.toISOString().slice(0, 10); }
+  const s = String(v || '').trim(); let m;
+  if((m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/))) return m[1] + '-' + m[2].padStart(2, '0') + '-' + m[3].padStart(2, '0');
+  if((m = s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/))) return m[3] + '-' + m[2].padStart(2, '0') + '-' + m[1].padStart(2, '0');
+  return '';
+}
+async function importFile(file){
+  try {
+    await loadXLSX();
+    const wb = /\.csv$/i.test(file.name) ? XLSX.read((await file.text()).replace(/^\ufeff/, ''), {type: 'string'}) : XLSX.read(new Uint8Array(await file.arrayBuffer()), {type: 'array'});
+    const grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: true, defval: ''});
+    const head = (grid[0] || []).map(h => COLS[clean(h).toLowerCase()]);
+    if(!head.includes('no') || !head.includes('cat')){ toast('This file has no “Asset No” and “Category” columns in its first row.'); return; }
+    const rows = [];
+    grid.slice(1).forEach(r => {
+      const o = {}; head.forEach((k, i) => { if(k) o[k] = r[i]; });
+      const no = Number(o.no); if(!Number.isInteger(no) || no < 1) return;
+      const pdate = isoDate(o.pdate), ddate = isoDate(o.ddate); let life = Number(o.life);
+      if(!(life >= 0) || o.life === '' || o.life === undefined){ life = 0; if(pdate && ddate){ const [y1, m1] = pdate.split('-').map(Number), [y2, m2] = ddate.split('-').map(Number); life = Math.max(0, (y2 - y1) * 12 + m2 - m1); } }
+      rows.push({no, vendor: clean(o.vendor), pdate, ddate: ddate || addMonths(pdate, life), life, price: Number(o.price) || 0, transport: Number(o.transport) || 0, cat: clean(o.cat), dept: clean(o.dept), emp: clean(o.emp),
+        status: STATUSES.includes(clean(o.status)) ? clean(o.status) : 'In Stock', desc: clean(o.desc), make: clean(o.make), model: clean(o.model), serial: clean(o.serial), barcode: clean(o.barcode), remark: clean(o.remark), att: [], log: [], hadAtt: clean(o._att) === 'Download'});
+    });
+    if(!rows.length){ toast('No asset rows found in this file.'); return; }
+    importRows(rows);
+  } catch(e){ toast('This file could not be read. Use the .xls, .xlsx or .csv export of the asset list.'); }
+}
+function csv(rows){ return '﻿' + rows.map(r => r.map(c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n'); }
+async function save(filename, data){ try { await Store.download(filename, data); } catch(e){ if(e && e.code !== 'declined') toast('The file could not be saved here.'); } }
+function exportAssets(){
+  const rows = [['Asset No', 'Vendor', 'Purchase Date', 'Depreciable Life (months)', 'Depreciable Date', 'Purchase Price', 'Transport / Install', 'Business Cost', 'Book Value', 'Category', 'Department', 'Employee', 'Status', 'Description', 'Make', 'Model', 'Serial No', 'Barcode', 'Remark', 'Details', 'Attachments']];
+  filtered().forEach(a => rows.push([a.no, a.vendor, dmy(a.pdate), a.life, dmy(a.ddate), a.price, a.transport || 0, costOf(a), Math.round(bookValue(a)), a.cat, a.dept, a.emp, a.status, a.desc, a.make, a.model, a.serial, a.barcode, a.remark, specLine(a).replace(/ · /g, '; '), (a.att || []).length]));
+  save('asset-register-' + today() + '.csv', csv(rows));
+}
+function exportAudit(){
+  const au = S.audits.get(S.month) || {}, checks = au.checks || {};
+  const rows = [['Audit Month', 'Asset No', 'Category', 'Make', 'Model', 'Serial No', 'Department', 'Employee', 'Status', 'Audit Result', 'Note', 'Checked On', 'Checked By']];
+  list().filter(a => checks[a.no] || inScope(a)).sort((a, b) => a.no - b.no).forEach(a => { const c = checks[a.no] || {};
+    rows.push([S.month, a.no, a.cat, a.make, a.model, a.serial, a.dept, a.emp, a.status, RES[c.r] || 'Not checked', c.n || '', dmy(c.at), c.by ? who(c.by) : '']); });
+  save('asset-audit-' + S.month + '.csv', csv(rows));
+}
+
+/* ---------- events ---------- */
+const twice = (el, label) => { if(el.dataset.sure) return true; el.dataset.sure = 1; el.textContent = label; return false; };
+const heldBy = name => list().filter(a => a.emp === name && inScope(a)).map(a => a.no);
+const ACT = {
+  open: el => openAsset(el.dataset.no),
+  newAsset: () => openAsset(null),
+  saveSimilar: () => saveAsset(true),
+  closeDlg: () => $('#dlg').close(), closeBulk: () => $('#bulk').close(), askCancel: () => ask.done && ask.done(null),
+  importSeed, importXls: () => $('#xlsPick').click(), exportAssets, exportAudit,
+  bulk: () => openBulk({}),
+  bulkSel: el => openBulk({action: el.dataset.a, nos: [...S.sel]}),
+  clearSel: () => { S.sel.clear(); render(); },
+  assignTo: el => openBulk({action: 'assign', emp: el.dataset.emp}),
+  handover: el => openBulk({action: 'return', nos: heldBy(el.dataset.emp), from: el.dataset.emp, leaving: !(empOf(el.dataset.emp) || {active: true}).active}),
+  bAction: el => { S.bulk.action = el.dataset.a; drawBulk(); },
+  bAdd: el => bulkAdd(el.dataset.no),
+  bRemove: el => { S.bulk.nos = S.bulk.nos.filter(n => n !== el.dataset.no); drawBulk(); },
+  mRename: el => mRename(el.dataset.type, el.dataset.name),
+  mRemove: el => mRemove(el.dataset.type, el.dataset.name),
+  mFields: async el => { const c = el.dataset.name, r = await ask('Detail fields for ' + c, specFields(c).join(', '), 'Field names separated by commas, for example: Processor, RAM (GB). Leave empty for none.'); if(r === null) return;
+    const m = clone(M); m.specs[c] = [...new Set(r.split(',').map(clean).filter(Boolean))]; render.force = true; saveMasters(m); },
+  mEmoji: async el => {
+    const map = {}; M.categories.filter(c => !hasEmoji(c)).forEach(c => map[c] = c + ' ' + emojiFor(c));
+    const n = Object.keys(map).length; if(!n || !twice(el, 'Press again to rename ' + n + ' categories')) return;
+    const m = clone(M); m.categories = [...new Set(m.categories.map(c => map[c] || c))];
+    Object.keys(map).forEach(c => { if(m.specs[c]){ m.specs[map[c]] = m.specs[c]; delete m.specs[c]; } });
+    const ch = list().filter(a => map[a.cat]).map(a => ({...clone(a), cat: map[a.cat], updatedAt: today()}));
+    S.fCat = ''; if(ch.length) await putAssets(ch).catch(() => {});
+    await saveMasters(m); render.force = true; render(); toast(plural(n, 'category') .replace('categorys', 'categories') + ' renamed. ' + plural(ch.length, 'asset') + ' updated.');
+  },
+  mBack: el => setEmp(el.dataset.name, {active: true}),
+  mLeft: el => { const nos = heldBy(el.dataset.name); if(nos.length) openBulk({action: 'return', nos, from: el.dataset.name, leaving: true}); else setEmp(el.dataset.name, {active: false}).then(() => toast(el.dataset.name + ' marked as left.')); },
+  mDept: async el => { const name = el.dataset.name, e = empOf(name), d = await ask('Department of ' + name, e.dept, 'Assets held by ' + name + ' move to this department too.', 'l_dept'); if(d === null) return; const v = clean(d);
+    const ch = list().filter(a => a.emp === name && inScope(a) && (a.dept || '') !== v).map(a => applyChange(a, {dept: v})); if(ch.length) await putAssets(ch).catch(() => {}); M = mastersNow(); setEmp(name, {dept: v}); },
+  audAdd: el => openBulk({action: 'assign', emp: el.dataset.emp, audit: true}),
+  audNew: el => openAsset(null, {emp: el.dataset.emp, dept: (empOf(el.dataset.emp) || {}).dept || ''}, {audit: true}),
+  audStock: el => {
+    const old = S.assets.get(el.dataset.no), ym = S.month, prev = ((S.audits.get(ym) || {}).checks || {})[old.no] || {r: '', n: '', by: '', at: ''};
+    const next = applyChange(old, {emp: '', dept: '', status: 'In Stock'}, 'Found in stock during audit');
+    putAssets([next]).then(() => auditWrite({checks: {[old.no]: {r: 'ok', n: 'Found in stock, was listed with ' + old.emp, by: me || '', at: today()}}}))
+      .then(() => toast('Asset ' + old.no + ' moved to stock and marked found.', 'Undo', () => putAssets([{...clone(old), updatedAt: today()}]).then(() => auditWrite({checks: {[old.no]: prev}})).then(() => toast('Undone.')))).catch(() => {});
+  },
+  audReplace: el => { const a = S.assets.get(el.dataset.no); openBulk({action: 'assign', emp: a.emp, replace: a.no, audit: true}); },
+  goAudit: el => { S.month = el.dataset.ym; go('audit'); },
+  startAudit: () => auditWrite({status: 'open', startedAt: today(), startedBy: me || '', checks: {}}, true).then(() => toast(monthName(S.month) + ' audit started.')),
+  closeAudit: el => { if(!twice(el, 'Press again to close the audit')) return; const s = auditStats(S.month);
+    auditWrite({status: 'closed', closedAt: today(), closedBy: me || '', summary: {total: s.total, ok: s.ok, damaged: s.damaged, missing: s.missing, pending: s.pending}}).then(() => toast('Audit closed.')); },
+  reopenAudit: () => auditWrite({status: 'open'}),
+  mark: el => mark(el.dataset.no, el.dataset.r),
+  allFound: el => {
+    const checks = (S.audits.get(S.month) || {}).checks || {}, upd = {};
+    list().filter(a => inScope(a) && (a.emp || '') === el.dataset.emp && !RES[(checks[a.no] || {}).r] && (!S.aDept || a.dept === S.aDept)).forEach(a => upd[a.no] = {r: 'ok', n: (checks[a.no] || {}).n || '', by: me || '', at: today()});
+    const n = Object.keys(upd).length; if(!n || !twice(el, 'Press again to mark ' + n + ' as found')) return;
+    bulkCheck(upd, plural(n, 'asset') + ' marked found.');
+  },
+  clearGroup: el => {
+    const checks = (S.audits.get(S.month) || {}).checks || {}, upd = {};
+    list().filter(a => (a.emp || '') === el.dataset.emp && RES[(checks[a.no] || {}).r] && (!S.aDept || a.dept === S.aDept)).forEach(a => upd[a.no] = {r: '', n: checks[a.no].n || '', by: '', at: ''});
+    const n = Object.keys(upd).length; if(!n || !twice(el, 'Press again to clear ' + n + ' checks')) return;
+    bulkCheck(upd, plural(n, 'check') + ' cleared.');
+  },
+  delAsset: async el => {
+    if(!twice(el, 'Press again to delete for good')) return;
+    const no = S.editing.no;
+    try { await Store.delAsset(no); S.assets.delete(String(no)); $('#dlg').close(); toast('Asset ' + no + ' deleted.'); render.force = true; render(); } catch(e){ toast(dbMsg(e)); }
+  },
+  pickFile: () => $('#filePick').click(),
+  delAtt: el => {
+    if(!twice(el, 'Press again to delete')) return;
+    const cur = S.assets.get(String(S.editing.no)), att = [...(cur.att || [])], f = att.splice(Number(el.dataset.i), 1)[0];
+    putAssets([{...clone(cur), att, updatedAt: today()}]).then(() => { if(f) Store.delFile(f); toast('Attachment deleted.'); }).catch(() => {});
+  }
+};
+document.addEventListener('click', e => {
+  if(e.target.closest('.ck')) return;
+  const tab = e.target.closest('#tabs a'); if(tab){ e.preventDefault(); go(tab.dataset.view); return; }
+  const el = e.target.closest('[data-act]'); if(el && ACT[el.dataset.act]){ if(el.tagName === 'A' && !el.getAttribute('href')) e.preventDefault(); ACT[el.dataset.act](el); return; }
+  const th = e.target.closest('th[data-sort]'); if(th){ const k = th.dataset.sort; S.dir = S.sort === k ? -S.dir : 1; S.sort = k; render(); }
+});
+const BIND = {q: 'q', pq: 'pq', aq: 'aq', mq: 'mq', fStatus: 'fStatus', fCat: 'fCat', fDept: 'fDept', aDept: 'aDept'};
+$('#main').addEventListener('input', e => {
+  const id = e.target.id;
+  if(BIND[id] !== undefined && e.target.tagName === 'INPUT'){ S[BIND[id]] = e.target.value; softRender(); }
+});
+$('#main').addEventListener('change', e => {
+  const t = e.target, id = t.id;
+  if(t.dataset.sel){ t.checked ? S.sel.add(t.dataset.sel) : S.sel.delete(t.dataset.sel); render(); }
+  else if(id === 'selAll'){ filtered().forEach(a => t.checked ? S.sel.add(String(a.no)) : S.sel.delete(String(a.no))); render(); }
+  else if(t.tagName === 'SELECT' && BIND[id]){ S[BIND[id]] = t.value; render.force = true; render(); }
+  else if(id === 'aPending'){ S.aPending = t.checked; render(); }
+  else if(id === 'aMonth' && /^\d{4}-\d{2}$/.test(t.value)){ S.month = t.value; render.force = true; render(); }
+  else if(t.classList.contains('audnote')){
+    const no = t.dataset.no, cur = ((S.audits.get(S.month) || {}).checks || {})[no] || {};
+    if((cur.n || '') !== t.value.trim()) auditWrite({checks: {[no]: {r: cur.r || '', n: t.value.trim(), by: me || '', at: today()}}});
+  }
+});
+$('#main').addEventListener('focusout', () => { if(render.wait) setTimeout(render, 50); });
+$('#main').addEventListener('submit', e => {
+  e.preventDefault();
+  if(e.target.dataset.madd){ mAdd(e.target.dataset.madd); return; }
+  if(e.target.id !== 'scanForm') return;
+  const inp = $('#scan'), v = inp.value.trim(); if(!v) return;
+  const a = S.assets.get(v) || list().find(x => [x.serial, x.barcode].some(s => s && s.toLowerCase() === v.toLowerCase()));
+  if(!a) toast('No asset matches "' + v + '".');
+  else if(!inScope(a)) toast('Asset ' + a.no + ' is ' + a.status + ' and is not part of the audit.');
+  else { mark(a.no, 'ok', true); toast('Asset ' + a.no + ' · ' + a.cat + (a.emp ? ' · ' + a.emp : '') + ' marked found.'); }
+  inp.value = '';
+});
+$('#findForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#findNo').value.trim(); if(v){ openAsset(v); $('#findNo').value = ''; } });
+$('#whoami').addEventListener('change', e => { me = clean(e.target.value); try { localStorage.setItem('assetPortalName', me); } catch(err){} });
+$('#assetForm').addEventListener('submit', e => { e.preventDefault(); saveAsset(false); });
+$('#assetForm').addEventListener('input', e => { if(['f_life', 'f_pdate', 'f_price', 'f_transport'].includes(e.target.id)) calc(); if(e.target.id === 'f_make') modelList(); });
+$('#assetForm').addEventListener('change', e => {
+  if(e.target.id === 'f_emp'){ const k = empOf(clean(e.target.value)); if(k && k.dept) $('#f_dept').value = k.dept; }
+  if(e.target.id === 'f_cat') renderSpecs();
+  if(e.target.id === 'f_cat' && S.editing && S.editing.isNew){ // most common life for this category
+    const t = tally('life', list().filter(a => a.cat === clean(e.target.value)))[0]; if(t){ $('#f_life').value = t[0]; calc(); } }
+});
+$('#filePick').addEventListener('change', e => { const fl = [...e.target.files]; e.target.value = ''; uploadFiles(fl); });
+$('#xlsPick').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if(f) importFile(f); });
+$('#dlg').addEventListener('close', () => { S.editing = null; });
+$('#bulk').addEventListener('close', () => { S.bulk = null; });
+$('#ask').addEventListener('close', () => { if(ask.done) ask.done(null); });
+$('#askForm').addEventListener('submit', e => { e.preventDefault(); if(ask.done) ask.done($('#askVal').value); });
+$('#bulkForm').addEventListener('submit', e => { e.preventDefault(); bulkGo(); });
+$('#bulkForm').addEventListener('input', e => {
+  if(e.target.id === 'b_emp'){ const k = empOf(clean(e.target.value)); if(k) $('#b_dept').value = k.dept || ''; }
+  drawBulk();
+});
+$('#b_add').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); const m = bulkMatches()[0]; if(m) bulkAdd(m.no); else if($('#b_add').value.trim()) toast('No asset matches “' + $('#b_add').value.trim() + '”.'); } });
+window.addEventListener('hashchange', () => { route(); render.force = true; render(); });
+start();
+</script>
+</body>
+</html>
