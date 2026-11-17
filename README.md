@@ -4,6 +4,8 @@ A free asset management portal for a small office. It runs as a Google Apps Scri
 
 It works on a computer and on a phone.
 
+![Office Asset Register on a laptop and a phone](screenshots/hero.png)
+
 ## What it does
 
 - **Asset register.** Every asset has a number, vendor, purchase date, price, category, make, model, serial number, status and attachments. Depreciable date, business cost and book value are worked out for you.
@@ -14,6 +16,12 @@ It works on a computer and on a phone.
 - **Monthly audit.** Start an audit and walk desk to desk. Mark each asset Found, Damaged or Missing. Fix the register on the spot: replace an asset with a stock one, add one you find, or move one back to stock. Close the audit to get a report.
 - **History.** Every assignment, transfer, return and status change is logged with the date and who did it.
 - **Import and export.** Import assets from Excel or CSV. Export the register and each audit as CSV.
+
+| Audit from your phone | Assign many at once | Employee leaving | Asset details |
+|---|---|---|---|
+| ![](screenshots/audit.png) | ![](screenshots/assign.png) | ![](screenshots/leave.png) | ![](screenshots/asset.png) |
+
+Screenshots use made-up sample data.
 
 ## Set it up (about five minutes)
 

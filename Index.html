@@ -125,7 +125,7 @@ dialog::backdrop{background:rgba(10,14,22,.55)}
 .col{display:flex;flex-direction:column;gap:10px}
 .f{display:grid;grid-template-columns:118px 1fr;gap:8px;align-items:center}
 .f>label{color:var(--muted);font-size:13px;text-align:right}
-.f.top>label{align-self:start;padding-top:8px}
+.f.tall>label{align-self:start;padding-top:8px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 #f_no{background:var(--warn-soft);font-family:var(--mono);font-weight:500}
 .df{display:flex;gap:8px;flex-wrap:wrap;padding:12px 18px;border-top:1px solid var(--line);position:sticky;bottom:0;background:var(--surface)}
@@ -140,7 +140,7 @@ dialog::backdrop{background:rgba(10,14,22,.55)}
 /* phone: bottom tab bar, tables become cards, full-screen forms, thumb-sized controls */
 @media (max-width:760px){
   .form{grid-template-columns:1fr}
-  .f{grid-template-columns:1fr;gap:3px} .f>label{text-align:left} .f.top>label{padding-top:0}
+  .f{grid-template-columns:1fr;gap:3px} .f>label{text-align:left} .f.tall>label{padding-top:0}
   .lbl-l{display:none} .lbl-s{display:inline}
   .top{padding:8px 12px;gap:8px}
   .brand{font-size:16px;flex:1 1 100%}
@@ -220,14 +220,14 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
         <div class="col">
           <div class="f"><label for="f_no">Asset No</label><div class="two"><input id="f_no" readonly><div class="f" style="grid-template-columns:auto 1fr"><label for="f_pdate">Purchase Date</label><input id="f_pdate" type="date"></div></div></div>
           <div class="f"><label for="f_vendor">Vendor</label><input id="f_vendor" list="l_vendor"></div>
-          <div class="f top"><label for="f_desc">Description</label><textarea id="f_desc"></textarea></div>
+          <div class="f tall"><label for="f_desc">Description</label><textarea id="f_desc"></textarea></div>
           <div class="f"><label for="f_cat">Category</label><input id="f_cat" list="l_cat" required></div>
           <div class="f"><label for="f_make">Make</label><input id="f_make" list="l_make"></div>
           <div class="f"><label for="f_model">Model</label><input id="f_model" list="l_model"></div>
           <div id="f_specs" class="col"></div>
           <div class="f"><label for="f_serial">Serial No</label><input id="f_serial" class="num"></div>
           <div class="f"><label for="f_barcode">Barcode</label><input id="f_barcode" class="num"></div>
-          <div class="f top"><label for="f_remark">Remark</label><textarea id="f_remark"></textarea></div>
+          <div class="f tall"><label for="f_remark">Remark</label><textarea id="f_remark"></textarea></div>
         </div>
         <div class="col">
           <div class="f"><label for="f_life">Depreciable Life</label><div class="bar"><input id="f_life" type="number" min="0" step="1" style="width:90px"><span class="note">months</span></div></div>
@@ -625,7 +625,7 @@ function vDashboard(){
       ${st.exists ? `${progBar(st)}<p style="margin:10px 0"><b class="num">${st.total - st.pending}</b> of <b class="num">${st.total}</b> checked. ${st.missing} missing, ${st.damaged} damaged. ${st.closed ? 'Audit closed.' : `${st.pending} still to check, ${plural(daysLeft, 'day')} left this month.`}</p>`
         : `<p style="margin:0 0 10px">Not started. ${st.total} assets to check, ${plural(daysLeft, 'day')} left this month.</p>`}
       <button class="btn primary" data-act="goAudit" data-ym="${ym}">${st.exists ? (st.closed ? 'View report' : 'Continue audit') : 'Start this month’s audit'}</button>
-      ${months.length ? `<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Month</th><th>Progress</th><th class="r">Missing</th><th class="r">Damaged</th><th>State</th></tr></thead><tbody>${months.map(m => { const s = auditStats(m); return `<tr class="click" data-act="goAudit" data-ym="${m}"><td>${monthName(m)}</td><td style="min-width:110px">${progBar(s)}</td><td class="r num">${s.missing}</td><td class="r num">${s.damaged}</td><td>${s.closed ? '<span class="pill ok">Closed</span>' : '<span class="pill warn">Open</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
+      ${months.length ? `<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Month</th><th>Progress</th><th class="r">Missing</th><th class="r">Damaged</th><th>State</th></tr></thead><tbody>${months.map(m => { const s = auditStats(m); return `<tr class="click" data-act="goAudit" data-ym="${m}"><td style="white-space:nowrap">${monthName(m).replace(/^(\w{3})\w*/, '$1')}</td><td style="min-width:60px;width:100%">${progBar(s)}</td><td class="r num">${s.missing}</td><td class="r num">${s.damaged}</td><td>${s.closed ? '<span class="pill ok">Closed</span>' : '<span class="pill warn">Open</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
     </div>
     <div class="card"><h2>Needs attention</h2>${issues.length ? `<ul class="plain">${issues.join('')}</ul>` : '<p class="note" style="margin:0">Nothing to fix right now.</p>'}</div>
     <div class="card"><h2>Assets by category</h2>${bars(cats, cats[0] ? cats[0][1] : 1)}</div>
