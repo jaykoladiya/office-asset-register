@@ -467,10 +467,10 @@ function findByCode(raw){
   return list().find(x => [x.serial, x.barcode].some(s => s && String(s).toLowerCase() === l)) || null;
 }
 const LIBS = {
-  jspdf: ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => window.jspdf],
-  qr: ['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', () => window.qrcode],
-  bar: ['https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js', () => window.JsBarcode],
-  jsqr: ['https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js', () => window.jsQR]
+  jspdf: ['https:\/\/cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => window.jspdf],
+  qr: ['https:\/\/cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', () => window.qrcode],
+  bar: ['https:\/\/cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js', () => window.JsBarcode],
+  jsqr: ['https:\/\/cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js', () => window.jsQR]
 };
 function lib(name){
   const [src, ok] = LIBS[name]; if(ok()) return Promise.resolve(ok());
@@ -715,7 +715,7 @@ function go(v){ route(v); try { if(location.hash !== '#' + S.view) history.repla
 function render(){
   if(S.locked) return;
   const main = $('#main'), ae = document.activeElement;
-  // do not rebuild the page under someone who is typing; redraw when they leave the field
+  /* do not rebuild the page under someone who is typing; redraw when they leave the field */
   if(ae && main.contains(ae) && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && ae.type !== 'checkbox' && !render.force){ render.wait = true; return; }
   render.force = false; render.wait = false;
   const keep = ae && ae.id && main.contains(ae) ? {id: ae.id, s: ae.selectionStart} : null;
@@ -1200,7 +1200,7 @@ async function drawLabelPreview(){
   try {
     const {Q, B} = await labelMakers(o.bar);
     const page = labelOps(assets.slice(0, 24 - o.start + 1), {...o, outline: true}, Q, B)[0] || [];
-    const svg = ['<svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Preview of the first label sheet"><rect width="210" height="297" fill="#fff"/>'];
+    const svg = ['<svg viewBox="0 0 210 297" role="img" aria-label="Preview of the first label sheet"><rect width="210" height="297" fill="#fff"/>'];
     page.forEach(p => {
       if(p.t === 'rect') svg.push(`<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="2" fill="none" stroke="${p.stroke}" stroke-width=".25"/>`);
       else if(p.t === 'qr'){ let d = ''; p.rows.forEach((runs, r) => runs.forEach(([c, l]) => { d += `M${(p.x + c * p.cell).toFixed(3)} ${(p.y + r * p.cell).toFixed(3)}h${(l * p.cell).toFixed(3)}v${p.cell.toFixed(3)}h-${(l * p.cell).toFixed(3)}z`; })); svg.push(`<path d="${d}" fill="#000"/>`); }
@@ -1308,7 +1308,7 @@ async function importRows(rows){
 async function importSeed(){
   try { importRows(await (await fetch('seed.json')).json()); } catch(e){ toast('The Excel list could not be read. Use Import an Excel file instead.'); }
 }
-function loadXLSX(){ return window.XLSX ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
+function loadXLSX(){ return window.XLSX ? Promise.resolve() : new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https:\/\/cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js'; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
 const COLS = {'asset no':'no', 'vendor':'vendor', 'pur.date':'pdate', 'purchase date':'pdate', 'duedate':'ddate', 'depreciable date':'ddate', 'depriciable date':'ddate', 'depreciable life (months)':'life', 'cost':'price', 'purchase price':'price',
   'transport / install':'transport', 'category':'cat', 'department':'dept', 'employee':'emp', 'status':'status', 'description':'desc', 'make':'make', 'model':'model', 'serial':'serial', 'serial no':'serial', 'barcode':'barcode', 'remark':'remark', 'attachment':'_att'};
 function isoDate(v){
@@ -1486,7 +1486,7 @@ $('#assetForm').addEventListener('input', e => { if(['f_life', 'f_pdate', 'f_pri
 $('#assetForm').addEventListener('change', e => {
   if(e.target.id === 'f_emp'){ const k = empOf(clean(e.target.value)); if(k && k.dept) $('#f_dept').value = k.dept; }
   if(e.target.id === 'f_cat') renderSpecs();
-  if(e.target.id === 'f_cat' && S.editing && S.editing.isNew){ // most common life for this category
+  if(e.target.id === 'f_cat' && S.editing && S.editing.isNew){ /* most common life for this category */
     const t = tally('life', list().filter(a => a.cat === clean(e.target.value)))[0]; if(t){ $('#f_life').value = t[0]; calc(); } }
 });
 $('#filePick').addEventListener('change', e => { const fl = [...e.target.files]; e.target.value = ''; uploadFiles(fl); });
