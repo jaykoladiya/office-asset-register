@@ -233,7 +233,7 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
     <button class="btn" type="button" id="btnAcct" data-act="account" hidden></button>
   </div>
 </header>
-<main id="main"><p class="note">Loading the asset register…</p></main>
+<main id="main"><p class="note">Loading the asset register&#x2026;</p></main>
 
 <dialog id="dlg" aria-labelledby="dlgTitle">
   <form id="assetForm" autocomplete="off">
@@ -344,7 +344,7 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
           <label class="bar" style="gap:6px"><input type="checkbox" id="lbBar"> Add a barcode line too, for USB barcode scanners</label>
           <label class="bar" style="gap:6px"><input type="checkbox" id="lbOutline"> Test print: draw label borders, for plain paper</label>
           <div class="f"><label>Printer adjust</label><div class="bar"><input id="lbDy" type="number" step="0.5" value="0" style="width:80px" aria-label="Move down in mm"><span class="note">mm down</span><input id="lbDx" type="number" step="0.5" value="0" style="width:80px" aria-label="Move right in mm"><span class="note">mm right</span></div></div>
-          <p class="note" style="margin:0">Sheet: A4, 3 × 8 labels of 70 × 37 mm. In the print window choose <b>Actual size</b> or <b>Scale 100%</b>, never "Fit to page".</p>
+          <p class="note" style="margin:0">Sheet: A4, 3 &#xd7; 8 labels of 70 &#xd7; 37 mm. In the print window choose <b>Actual size</b> or <b>Scale 100%</b>, never "Fit to page".</p>
         </div>
         <div class="col"><span class="note" id="lbInfo"></span><div id="lbPreview" class="lbprev"></div></div>
       </div>
@@ -417,7 +417,7 @@ function addMonths(iso, n){
   const last = new Date(t.getFullYear(), t.getMonth() + 1, 0).getDate();
   return ymOf(t) + '-' + String(Math.min(d, last)).padStart(2, '0');
 }
-const money = n => '₹' + (Number(n) || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
+const money = n => '\u20b9' + (Number(n) || 0).toLocaleString('en-IN', {maximumFractionDigits: 2});
 const costOf = a => (Number(a.price) || 0) + (Number(a.transport) || 0);
 function bookValue(a){
   const c = costOf(a), life = Number(a.life) || 0;
@@ -590,7 +590,7 @@ function authGate(mode, msg){
     try { const u = localStorage.getItem('assetPortalUser'); if(u) $('#lg_user').value = u; } catch(e){}
     setTimeout(() => ($('#lg_user').value ? $('#lg_pw') : $('#lg_user')).focus(), 30);
     $('#authForm').onsubmit = async e => {
-      e.preventDefault(); const b = $('#lg_go'); b.disabled = true; $('#lg_msg').textContent = 'Signing in…';
+      e.preventDefault(); const b = $('#lg_go'); b.disabled = true; $('#lg_msg').textContent = 'Signing in\u2026';
       try {
         const r = await Store.raw('apiLogin', $('#lg_user').value.trim(), $('#lg_pw').value);
         try { localStorage.setItem('assetPortalUser', $('#lg_user').value.trim()); } catch(err){}
@@ -651,13 +651,13 @@ function defaultSpecs(cat){
   return [];
 }
 const hasEmoji = t => /\p{Extended_Pictographic}/u.test(String(t));
-const EMOJI = [[/bag|backpack/, '🎒'], [/laptop|notebook/, '💻'], [/cpu|computer|desktop|cabinet|server/, '🖥'], [/monitor|television|tv|display/, '📺'], [/tablet|ipad/, '📱'],
-  [/printer|scanner/, '🖨'], [/keyboard/, '⌨️'], [/mouse/, '🖱'], [/headphone|headset/, '🎧'], [/earphone|earbud/, '🎶'], [/phone|mobile/, '📲'], [/sound|speaker/, '🔊'], [/web ?cam|camera/, '🎥'], [/calculator/, '🔢'],
-  [/wi-?fi|wireless adapter/, '📶'], [/lan|router|switch|network/, '🌐'], [/\bups\b|inverter/, '⚡'], [/spike|surge|extension/, '🛡'], [/cable|wire/, '🔗'], [/charger|power bank|battery/, '🔋'], [/plug|socket/, '🔌'],
-  [/pen ?drive|hard ?disk|hdd|ssd|storage/, '💾'], [/chair|table|desk|furniture/, '🪑'], [/equipment|tool/, '🧰']];
-const emojiFor = cat => { const c = String(cat).toLowerCase(); return (EMOJI.find(([re]) => re.test(c)) || [0, '📦'])[1]; };
+const EMOJI = [[/bag|backpack/, '\ud83c\udf92'], [/laptop|notebook/, '\ud83d\udcbb'], [/cpu|computer|desktop|cabinet|server/, '\ud83d\udda5'], [/monitor|television|tv|display/, '\ud83d\udcfa'], [/tablet|ipad/, '\ud83d\udcf1'],
+  [/printer|scanner/, '\ud83d\udda8'], [/keyboard/, '\u2328\ufe0f'], [/mouse/, '\ud83d\uddb1'], [/headphone|headset/, '\ud83c\udfa7'], [/earphone|earbud/, '\ud83c\udfb6'], [/phone|mobile/, '\ud83d\udcf2'], [/sound|speaker/, '\ud83d\udd0a'], [/web ?cam|camera/, '\ud83c\udfa5'], [/calculator/, '\ud83d\udd22'],
+  [/wi-?fi|wireless adapter/, '\ud83d\udcf6'], [/lan|router|switch|network/, '\ud83c\udf10'], [/\bups\b|inverter/, '\u26a1'], [/spike|surge|extension/, '\ud83d\udee1'], [/cable|wire/, '\ud83d\udd17'], [/charger|power bank|battery/, '\ud83d\udd0b'], [/plug|socket/, '\ud83d\udd0c'],
+  [/pen ?drive|hard ?disk|hdd|ssd|storage/, '\ud83d\udcbe'], [/chair|table|desk|furniture/, '\ud83e\ude91'], [/equipment|tool/, '\ud83e\uddf0']];
+const emojiFor = cat => { const c = String(cat).toLowerCase(); return (EMOJI.find(([re]) => re.test(c)) || [0, '\ud83d\udce6'])[1]; };
 function specFields(cat){ const m = S.masters && S.masters.specs; return (m && m[cat]) || defaultSpecs(cat); }
-const specLine = a => Object.entries(a.specs || {}).map(([k, v]) => k + ': ' + v).join(' · ');
+const specLine = a => Object.entries(a.specs || {}).map(([k, v]) => k + ': ' + v).join(' \u00b7 ');
 /* read what the old description already says, so nobody retypes it */
 function guessSpecs(a){
   const f = specFields(a.cat), d = String(a.desc || ''), o = {}, gb = m => m ? String(Number(m[1]) * (/tb/i.test(m[2] || '') ? 1000 : 1)) : '';
@@ -723,7 +723,7 @@ function render(){
   let h = '';
   if(S.err) h += `<div class="banner bad"><p>${esc(S.err)}</p></div>`;
   if(S.slow) h += `<div class="banner warn"><p>The register is taking long to answer. What you see may be out of date.</p></div>`;
-  if(!S.loaded) h += `<p class="note">Loading the asset register… <span class="sub">${esc((window.__boot || {}).step || '')}</span></p>`;
+  if(!S.loaded) h += `<p class="note">Loading the asset register\u2026 <span class="sub">${esc((window.__boot || {}).step || '')}</span></p>`;
   else if((!S.assets.size && !S.err) || S.importing) h += emptyState();
   if(S.loaded && (S.assets.size || S.view === 'masters' || S.view === 'users')) h += VIEWFN[S.view]();
   main.innerHTML = h;
@@ -805,7 +805,7 @@ function vDashboard(){
     <div class="card"><h2>${monthName(ym)} audit</h2>
       ${st.exists ? `${progBar(st)}<p style="margin:10px 0"><b class="num">${st.total - st.pending}</b> of <b class="num">${st.total}</b> checked. ${st.missing} missing, ${st.damaged} damaged. ${st.closed ? 'Audit closed.' : `${st.pending} still to check, ${plural(daysLeft, 'day')} left this month.`}</p>`
         : `<p style="margin:0 0 10px">Not started. ${st.total} assets to check, ${plural(daysLeft, 'day')} left this month.</p>`}
-      <button class="btn primary" data-act="goAudit" data-ym="${ym}">${st.exists ? (st.closed ? 'View report' : 'Continue audit') : 'Start this month’s audit'}</button>
+      <button class="btn primary" data-act="goAudit" data-ym="${ym}">${st.exists ? (st.closed ? 'View report' : 'Continue audit') : 'Start this month\u2019s audit'}</button>
       ${months.length ? `<div class="scroll" style="margin-top:14px"><table><thead><tr><th>Month</th><th>Progress</th><th class="r">Missing</th><th class="r">Damaged</th><th>State</th></tr></thead><tbody>${months.map(m => { const s = auditStats(m); return `<tr class="click" data-act="goAudit" data-ym="${m}"><td style="white-space:nowrap">${monthName(m).replace(/^(\w{3})\w*/, '$1')}</td><td style="min-width:60px;width:100%">${progBar(s)}</td><td class="r num">${s.missing}</td><td class="r num">${s.damaged}</td><td>${s.closed ? '<span class="pill ok">Closed</span>' : '<span class="pill warn">Open</span>'}</td></tr>`; }).join('')}</tbody></table></div>` : ''}
     </div>
     <div class="card"><h2>Needs attention</h2>${issues.length ? `<ul class="plain">${issues.join('')}</ul>` : '<p class="note" style="margin:0">Nothing to fix right now.</p>'}</div>
@@ -826,12 +826,12 @@ function filtered(){
 }
 function opts(vals, cur, any){ return `<option value="">${any}</option>` + vals.map(v => `<option${v === cur ? ' selected' : ''}>${esc(v)}</option>`).join(''); }
 function vAssets(){
-  const rows = filtered(), th = (k, label, cls = '') => `<th data-sort="${k}" class="${cls}">${label}${S.sort === k ? (S.dir > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  const rows = filtered(), th = (k, label, cls = '') => `<th data-sort="${k}" class="${cls}">${label}${S.sort === k ? (S.dir > 0 ? ' \u25b2' : ' \u25bc') : ''}</th>`;
   [...S.sel].forEach(no => { if(!S.assets.has(no)) S.sel.delete(no); });
   const allOn = rows.length && rows.every(a => S.sel.has(String(a.no)));
   return `
   <div class="bar">
-    <input id="q" class="grow" type="search" placeholder="Search asset no, serial, employee, make, model…" value="${esc(S.q)}" aria-label="Search assets">
+    <input id="q" class="grow" type="search" placeholder="Search asset no, serial, employee, make, model\u2026" value="${esc(S.q)}" aria-label="Search assets">
     <select id="fStatus" aria-label="Status">${opts(STATUSES, S.fStatus, 'All statuses')}</select>
     <select id="fCat" aria-label="Category">${opts(M.categories, S.fCat, 'All categories')}</select>
     <select id="fDept" aria-label="Department">${opts(M.departments, S.fDept, 'All departments')}</select>
@@ -850,7 +850,7 @@ function vPeople(){
   const people = [...g.entries()].filter(([n, as]) => !q || n.toLowerCase().includes(q) || as.some(a => (a.dept || '').toLowerCase().includes(q))).sort((a, b) => cmp(a[0], b[0]));
   return `<div class="bar"><input id="pq" class="grow" type="search" placeholder="Search employee or department" value="${esc(S.pq)}" aria-label="Search people"></div>
   <div id="vbody" class="vb"><span class="note">${people.length} people hold ${people.reduce((t, [, as]) => t + as.length, 0)} assets</span><div class="tablewrap"><table class="rt"><thead><tr><th>Asset No</th><th>Category</th><th>Make / Model</th><th>Serial No</th><th>Status</th><th>Remark</th></tr></thead><tbody>
-  ${people.map(([n, as]) => { const e = empOf(n); return `<tr class="grp"><td colspan="6"><div class="bar"><span>${esc(n)} ${e && !e.active ? '<span class="pill bad">Left</span>' : ''} <span class="sub">${esc([...new Set(as.map(a => a.dept).filter(Boolean))].join(', '))} · ${plural(as.length, 'asset')} · ${money(as.reduce((t, a) => t + costOf(a), 0))}</span></span>
+  ${people.map(([n, as]) => { const e = empOf(n); return `<tr class="grp"><td colspan="6"><div class="bar"><span>${esc(n)} ${e && !e.active ? '<span class="pill bad">Left</span>' : ''} <span class="sub">${esc([...new Set(as.map(a => a.dept).filter(Boolean))].join(', '))} \u00b7 ${plural(as.length, 'asset')} \u00b7 ${money(as.reduce((t, a) => t + costOf(a), 0))}</span></span>
       ${canWrite ? `<span class="right"><button class="btn sm" data-act="assignTo" data-emp="${esc(n)}">Assign more</button><button class="btn sm" data-act="handover" data-emp="${esc(n)}">Employee leaving / take back</button></span>` : ''}</div></td></tr>` +
     as.sort((a, b) => a.no - b.no).map(a => `<tr class="click" data-act="open" data-no="${a.no}"><td class="num"><b>${a.no}</b></td><td>${esc(a.cat)}</td><td>${esc([a.make, a.model].filter(Boolean).join(' '))}</td><td class="num" data-l="S/N">${esc(a.serial)}</td><td>${pill(a.status)}</td><td class="full">${esc(a.remark)}</td></tr>`).join(''); }).join('') || '<tr><td colspan="6" class="note">Nobody matches.</td></tr>'}
   </tbody></table></div></div>`;
@@ -884,7 +884,7 @@ async function mAdd(type){
   render.force = true; await saveMasters(m); toast(v + ' added.');
 }
 async function mRename(type, old){
-  const v = clean(await ask('Rename ' + MNAME[type].toLowerCase(), old, 'Assets using “' + old + '” are updated too.') || ''); if(!v || v === old) return;
+  const v = clean(await ask('Rename ' + MNAME[type].toLowerCase(), old, 'Assets using \u201c' + old + '\u201d are updated too.') || ''); if(!v || v === old) return;
   const m = clone(M), key = MK[type];
   if(type === 'employees'){ if(empOf(v) && v.toLowerCase() !== old.toLowerCase()){ toast(v + ' already exists.'); return; } m.employees.forEach(e => { if(e.name === old) e.name = v; }); }
   else m[type] = [...new Set(m[type].map(x => x === old ? v : x))];
@@ -895,7 +895,7 @@ async function mRename(type, old){
 }
 function mRemove(type, name){
   const n = list().filter(a => a[MK[type]] === name).length;
-  if(n){ toast(plural(n, 'asset') + ' still use “' + name + '”. Rename it or change those assets first.'); return; }
+  if(n){ toast(plural(n, 'asset') + ' still use \u201c' + name + '\u201d. Rename it or change those assets first.'); return; }
   const m = clone(M); if(type === 'employees') m.employees = m.employees.filter(e => e.name !== name); else m[type] = m[type].filter(x => x !== name);
   if(type === 'categories') delete m.specs[name];
   saveMasters(m);
@@ -907,7 +907,7 @@ const ROLEINFO = {admin: 'Everything, including users and deleting assets', staf
 function loadUsers(){ Store.call('apiListUsers').then(u => { S.users = u; render.force = true; render(); }).catch(e => toast(dbMsg(e))); }
 function saveUser(u, msg){ return Store.call('apiSaveUser', JSON.stringify(u)).then(list => { S.users = list; render.force = true; render(); toast(msg); return true; }).catch(e => { toast(dbMsg(e)); render.force = true; render(); return false; }); }
 function vUsers(){
-  if(!S.users){ loadUsers(); return '<p class="note">Loading users…</p>'; }
+  if(!S.users){ loadUsers(); return '<p class="note">Loading users\u2026</p>'; }
   return `<p class="note" style="margin:0">People sign in with these usernames. ${Object.entries(ROLEINFO).map(([r, t]) => `<b>${r}</b>: ${t.toLowerCase()}.`).join(' ')}</p>
   <form class="card bar" id="userAdd"><h2 style="flex:1 1 100%;margin:0">Add a user</h2>
     <input id="nu_user" placeholder="Username" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Username" class="grow">
@@ -929,8 +929,8 @@ function vUsers(){
 function applyChange(old, ch, why){
   const a = {...clone(old), ...ch}, notes = [];
   if((old.emp || '') !== (a.emp || '')) notes.push(a.emp ? (old.emp ? 'Transferred from ' + old.emp + ' to ' + a.emp : 'Assigned to ' + a.emp) : 'Returned by ' + old.emp);
-  else if((old.dept || '') !== (a.dept || '')) notes.push('Department ' + (old.dept || 'none') + ' → ' + (a.dept || 'none'));
-  if((old.status || '') !== (a.status || '')) notes.push('Status ' + (old.status || 'none') + ' → ' + a.status);
+  else if((old.dept || '') !== (a.dept || '')) notes.push('Department ' + (old.dept || 'none') + ' \u2192 ' + (a.dept || 'none'));
+  if((old.status || '') !== (a.status || '')) notes.push('Status ' + (old.status || 'none') + ' \u2192 ' + a.status);
   if(notes.length || why) a.log = [...(a.log || []), {t: today(), by: me || '', text: (notes.join('. ') || 'Updated') + (why ? '. Reason: ' + why : '')}].slice(-60);
   a.updatedAt = today(); return a;
 }
@@ -955,14 +955,14 @@ function drawBulk(){
   document.querySelectorAll('#bulk [data-act=bAction]').forEach(el => el.classList.toggle('on', el.dataset.a === b.action));
   $('#b_assignRow').hidden = b.action !== 'assign'; $('#b_statusRow').hidden = b.action !== 'status';
   $('#b_seg').hidden = !!(b.replace || b.audit); $('#b_replRow').hidden = !b.replace;
-  if(b.replace){ const o = S.assets.get(String(b.replace)) || {}; $('#b_replTxt').textContent = 'Asset ' + b.replace + ' · ' + [o.cat, o.make, o.model, o.serial].filter(Boolean).join(' '); }
+  if(b.replace){ const o = S.assets.get(String(b.replace)) || {}; $('#b_replTxt').textContent = 'Asset ' + b.replace + ' \u00b7 ' + [o.cat, o.make, o.model, o.serial].filter(Boolean).join(' '); }
   const as = b.nos.map(no => S.assets.get(no)).filter(Boolean), n = as.length, emp = clean($('#b_emp').value);
   const fromAll = b.from && list().filter(a => a.emp === b.from && inScope(a)).every(a => b.nos.includes(String(a.no)));
   $('#b_leaveWrap').hidden = !(b.from && b.action !== 'status' && fromAll && (b.action === 'return' || emp.toLowerCase() !== b.from.toLowerCase()));
   $('#b_leaveTxt').textContent = b.from ? b.from + ' has left the company. Mark as left and hide from the employee list.' : '';
   $('#b_sugg').innerHTML = bulkMatches().map(a => `<button type="button" data-act="bAdd" data-no="${a.no}"><b class="num">${a.no}</b><span>${esc(a.cat)}</span><span class="sub">${esc(a.make)} ${esc(a.model)} ${esc(a.serial)}</span>${a.emp ? `<span class="sub">with ${esc(a.emp)}</span>` : ''}${pill(a.status)}</button>`).join('');
   $('#b_list').innerHTML = `<table class="rt"><thead><tr><th>Asset No</th><th>Asset</th><th>Serial No</th><th>Now</th><th></th></tr></thead><tbody>${as.map(a => `<tr><td class="num"><b>${a.no}</b></td><td>${esc(a.cat)}<div class="sub">${esc(a.make)} ${esc(a.model)}</div></td><td class="num" data-l="S/N">${esc(a.serial)}</td><td>${a.emp ? esc(a.emp) + ' ' : ''}${pill(a.status)}</td><td class="r end"><button type="button" class="btn sm" data-act="bRemove" data-no="${a.no}">Remove</button></td></tr>`).join('') || '<tr><td colspan="5" class="note">No assets in the list yet. Scan or type above to add them.</td></tr>'}</tbody></table>`;
-  $('#b_go').textContent = b.replace ? `Replace asset ${b.replace} with ${n ? as.map(a => a.no).join(', ') : '…'}` : b.action === 'assign' ? `Assign ${plural(n, 'asset')} to ${emp || '…'}` : b.action === 'return' ? `Return ${plural(n, 'asset')} to stock` : `Set ${plural(n, 'asset')} to ${$('#b_st').value}`;
+  $('#b_go').textContent = b.replace ? `Replace asset ${b.replace} with ${n ? as.map(a => a.no).join(', ') : '\u2026'}` : b.action === 'assign' ? `Assign ${plural(n, 'asset')} to ${emp || '\u2026'}` : b.action === 'return' ? `Return ${plural(n, 'asset')} to stock` : `Set ${plural(n, 'asset')} to ${$('#b_st').value}`;
   $('#b_go').disabled = !n || (b.action === 'assign' && !emp);
 }
 function bulkAdd(no){ const b = S.bulk; no = String(no); if(S.assets.has(no) && !b.nos.includes(no)) b.nos.unshift(no); $('#b_add').value = ''; drawBulk(); $('#b_add').focus(); }
@@ -987,7 +987,7 @@ async function bulkGo(){
     msg = 'Asset ' + b.replace + ' replaced with ' + b.nos.join(', ') + '. Old one set to ' + st + '.';
   }
   const leaving = b.from && !$('#b_leaveWrap').hidden && $('#b_leave').checked;
-  $('#b_go').disabled = true; $('#b_msg').textContent = 'Saving…';
+  $('#b_go').disabled = true; $('#b_msg').textContent = 'Saving\u2026';
   try {
     await putAssets(next);
     if(auditOpen){ const checks = {}; b.nos.forEach(no => checks[no] = {r: 'ok', n: b.replace ? 'Replaced asset ' + b.replace + ' during audit' : 'Added during audit', by: me || '', at: today()}); await auditWrite({checks}); msg += ' Marked found in the audit.'; }
@@ -1005,7 +1005,7 @@ function vAudit(){
     ${canWrite && au && !closed ? `<button class="btn primary" data-act="closeAudit">Close audit${st.pending ? ` (${st.pending} not checked)` : ''}</button>` : ''}
     ${canWrite && closed ? '<button class="btn" data-act="reopenAudit">Reopen</button>' : ''}</div></div>`;
   if(!au) return head + `<div class="banner"><p><b>${monthName(ym)} audit has not been started.</b> Starting it lists all ${st.total} active assets, grouped by the person holding them. Walk desk to desk and mark each one Found, Damaged or Missing.</p>${canWrite ? '<button class="btn primary" data-act="startAudit">Start audit</button>' : ''}</div>`;
-  const summary = `<div class="card"><div class="bar" style="margin-bottom:10px"><h2 style="margin:0">${monthName(ym)}</h2><span class="note">Started ${dmy(au.startedAt)} ${esc(who(au.startedBy))}${closed ? ` · Closed ${dmy(au.closedAt)} ${esc(who(au.closedBy))}` : ''}</span></div>
+  const summary = `<div class="card"><div class="bar" style="margin-bottom:10px"><h2 style="margin:0">${monthName(ym)}</h2><span class="note">Started ${dmy(au.startedAt)} ${esc(who(au.startedBy))}${closed ? ` \u00b7 Closed ${dmy(au.closedAt)} ${esc(who(au.closedBy))}` : ''}</span></div>
     ${progBar(st)}<div class="bar" style="margin-top:10px;gap:16px"><span><b class="num">${st.ok}</b> found</span><span><b class="num">${st.damaged}</b> damaged</span><span><b class="num">${st.missing}</b> missing</span><span><b class="num">${st.pending}</b> not checked</span><span class="note">of ${st.total} assets</span></div></div>`;
   const q = S.aq.trim().toLowerCase();
   let rows = list().filter(a => closed ? checks[a.no] || inScope(a) : inScope(a))
@@ -1102,7 +1102,7 @@ async function saveAsset(similar){
   if(!ch.emp && old && old.emp && ch.status === 'In Service') ch.status = 'In Stock';
   const why = clean($('#f_why').value);
   const a = old ? applyChange(old, ch, why) : {att: [], log: [{t: today(), by: me || '', text: 'Added to the register' + (ch.emp ? ', assigned to ' + ch.emp : '') + (why ? '. Reason: ' + why : '')}], ...ch, updatedAt: today()};
-  $('#btnSave').disabled = true; $('#dlgMsg').textContent = 'Saving…';
+  $('#btnSave').disabled = true; $('#dlgMsg').textContent = 'Saving\u2026';
   try {
     await putAssets([a]); toast('Asset ' + a.no + ' saved.');
     if(e.audit && (S.audits.get(S.month) || {}).status === 'open') auditWrite({checks: {[a.no]: {r: 'ok', n: 'New asset added during audit', by: me || '', at: today()}}});
@@ -1115,7 +1115,7 @@ async function uploadFiles(fl){
   const e = S.editing; if(!e || e.isNew) return;
   const added = [];
   for(const f of fl){
-    try { $('#dlgMsg').textContent = 'Uploading ' + f.name + '…'; added.push(await Store.upload(f)); }
+    try { $('#dlgMsg').textContent = 'Uploading ' + f.name + '\u2026'; added.push(await Store.upload(f)); }
     catch(err){ toast('Could not upload ' + f.name + '. ' + (err && err.code === 'gas' ? err.message : 'Use an image or PDF under 20 MB.')); }
   }
   $('#dlgMsg').textContent = '';
@@ -1126,7 +1126,7 @@ async function uploadFiles(fl){
 
 /* ---------- QR label sheets (A4, 3 x 8 labels of 70 x 37 mm) ---------- */
 const SHEET = {cols: 3, rows: 8, w: 70, h: 37, left: 0, top: 0.5};
-const latin = t => String(t || '').replace(/[^\x20-\x7E -ÿ]/g, '').replace(/\s+/g, ' ').trim();
+const latin = t => String(t || '').replace(/[^\x20-\x7E\u00a0-\u00ff]/g, '').replace(/\s+/g, ' ').trim();
 function openAuditMonth(){ const ym = (S.audits.get(S.month) || {}).status === 'open' ? S.month : ymOf(new Date()); return (S.audits.get(ym) || {}).status === 'open' ? ym : null; }
 function parseNos(t){
   const out = []; String(t).split(/[,\s]+/).forEach(p => { const m = p.match(/^(\d+)(?:-(\d+))?$/); if(!m) return; const a = +m[1], b = +(m[2] || m[1]); for(let i = Math.min(a, b); i <= Math.max(a, b) && out.length < 2000; i++) out.push(String(i)); });
@@ -1162,7 +1162,7 @@ function labelOps(assets, o, Q, B){
   const borders = () => { if(o.outline) for(let i = 0; i < per; i++){ const c = i % SHEET.cols, r = Math.floor(i / SHEET.cols); ops.push({t: 'rect', x: SHEET.left + c * SHEET.w + o.dx, y: SHEET.top + r * SHEET.h + o.dy, w: SHEET.w, h: SHEET.h, stroke: '#aaaaaa'}); } };
   const flush = () => { pages.push(ops); ops = []; borders(); };
   /* measure with Arial, which has the same widths as the PDF's Helvetica */
-  const fit = (t, pt, maxMm, bold) => { t = latin(t); if(textMm(t, pt, bold) <= maxMm) return t; while(t.length > 1 && textMm(t + '…', pt, bold) > maxMm) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+  const fit = (t, pt, maxMm, bold) => { t = latin(t); if(textMm(t, pt, bold) <= maxMm) return t; while(t.length > 1 && textMm(t + '\u2026', pt, bold) > maxMm) t = t.slice(0, -1); return t.trimEnd() + '\u2026'; };
   borders();
   assets.forEach(a => {
     if(slot >= per){ flush(); slot = 0; }
@@ -1212,7 +1212,7 @@ async function drawLabelPreview(){
 }
 async function makeLabelPdf(){
   const assets = labelPick(), o = labelOpts(); if(!assets.length) return;
-  $('#lbGo').disabled = true; $('#lbMsg').textContent = 'Making the PDF…';
+  $('#lbGo').disabled = true; $('#lbMsg').textContent = 'Making the PDF\u2026';
   try {
     const [{jsPDF}, mk] = await Promise.all([lib('jspdf'), labelMakers(o.bar)]);
     const doc = new jsPDF({unit: 'mm', format: 'a4', compress: true});
@@ -1249,7 +1249,7 @@ function onCode(text){
   const now = Date.now(); if(text === SC.last && now - SC.lastAt < 6000) { SC.lastAt = now; return; } SC.last = text; SC.lastAt = now;
   const a = findByCode(text), mode = scanMode(), t = new Date().toTimeString().slice(0, 8);
   if(!a){ beep(false); scanLog(`<time>${t}</time><span>No asset matches <span class="num">${esc(String(text).slice(0, 60))}</span></span>`); return; }
-  const name = `<b class="num">${a.no}</b> ${esc(a.cat)}${a.emp ? ' · ' + esc(a.emp) : ''}`;
+  const name = `<b class="num">${a.no}</b> ${esc(a.cat)}${a.emp ? ' \u00b7 ' + esc(a.emp) : ''}`;
   if(mode === 'open'){ beep(true); $('#scanDlg').close(); openAsset(a.no); return; }
   if(mode === 'bulk'){ beep(true); bulkAdd(a.no); scanLog(`<time>${t}</time><span>${name} added to the list</span>`); return; }
   if(!inScope(a)){ beep(false); scanLog(`<time>${t}</time><span>${name} is ${esc(a.status)}, not part of the audit</span>`); return; }
@@ -1269,7 +1269,7 @@ async function decodeFrom(src){
 async function openScanner(){
   const mode = scanMode();
   $('#scanMode').textContent = mode === 'audit' ? `Each label you scan is marked Found in the ${monthName(S.month)} audit. Keep scanning.` : mode === 'bulk' ? 'Each label you scan is added to the assign / return list.' : 'Scan a label to open that asset.';
-  $('#scanLog').innerHTML = ''; $('#scanState').textContent = 'Starting the camera…'; SC.last = '';
+  $('#scanLog').innerHTML = ''; $('#scanState').textContent = 'Starting the camera\u2026'; SC.last = '';
   $('#scanDlg').showModal();
   try {
     if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw 0;
@@ -1285,7 +1285,7 @@ async function openScanner(){
 }
 function stopScanner(){ clearTimeout(SC.timer); if(SC.stream){ SC.stream.getTracks().forEach(t => t.stop()); SC.stream = null; } const v = $('#scanVideo'); if(v) v.srcObject = null; }
 async function scanImageFile(f){
-  $('#scanState').textContent = 'Reading the photo…';
+  $('#scanState').textContent = 'Reading the photo\u2026';
   try {
     const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
     const t = await decodeFrom(img); URL.revokeObjectURL(img.src);
@@ -1324,7 +1324,7 @@ async function importFile(file){
     const wb = /\.csv$/i.test(file.name) ? XLSX.read((await file.text()).replace(/^\ufeff/, ''), {type: 'string'}) : XLSX.read(new Uint8Array(await file.arrayBuffer()), {type: 'array'});
     const grid = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header: 1, raw: true, defval: ''});
     const head = (grid[0] || []).map(h => COLS[clean(h).toLowerCase()]);
-    if(!head.includes('no') || !head.includes('cat')){ toast('This file has no “Asset No” and “Category” columns in its first row.'); return; }
+    if(!head.includes('no') || !head.includes('cat')){ toast('This file has no \u201cAsset No\u201d and \u201cCategory\u201d columns in its first row.'); return; }
     const rows = [];
     grid.slice(1).forEach(r => {
       const o = {}; head.forEach((k, i) => { if(k) o[k] = r[i]; });
@@ -1338,11 +1338,11 @@ async function importFile(file){
     importRows(rows);
   } catch(e){ toast('This file could not be read. Use the .xls, .xlsx or .csv export of the asset list.'); }
 }
-function csv(rows){ return '﻿' + rows.map(r => r.map(c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n'); }
+function csv(rows){ return '\ufeff' + rows.map(r => r.map(c => { const s = String(c ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }).join(',')).join('\r\n'); }
 async function save(filename, data){ try { await Store.download(filename, data); } catch(e){ if(e && e.code !== 'declined') toast('The file could not be saved here.'); } }
 function exportAssets(){
   const rows = [['Asset No', 'Vendor', 'Purchase Date', 'Depreciable Life (months)', 'Depreciable Date', 'Purchase Price', 'Transport / Install', 'Business Cost', 'Book Value', 'Category', 'Department', 'Employee', 'Status', 'Description', 'Make', 'Model', 'Serial No', 'Barcode', 'Remark', 'Details', 'Attachments']];
-  filtered().forEach(a => rows.push([a.no, a.vendor, dmy(a.pdate), a.life, dmy(a.ddate), a.price, a.transport || 0, costOf(a), Math.round(bookValue(a)), a.cat, a.dept, a.emp, a.status, a.desc, a.make, a.model, a.serial, a.barcode, a.remark, specLine(a).replace(/ · /g, '; '), (a.att || []).length]));
+  filtered().forEach(a => rows.push([a.no, a.vendor, dmy(a.pdate), a.life, dmy(a.ddate), a.price, a.transport || 0, costOf(a), Math.round(bookValue(a)), a.cat, a.dept, a.emp, a.status, a.desc, a.make, a.model, a.serial, a.barcode, a.remark, specLine(a).replace(/ \u00b7 /g, '; '), (a.att || []).length]));
   save('asset-register-' + today() + '.csv', csv(rows));
 }
 function exportAudit(){
@@ -1477,7 +1477,7 @@ $('#main').addEventListener('submit', e => {
   const a = findByCode(v);
   if(!a) toast('No asset matches "' + v + '".');
   else if(!inScope(a)) toast('Asset ' + a.no + ' is ' + a.status + ' and is not part of the audit.');
-  else { mark(a.no, 'ok', true); toast('Asset ' + a.no + ' · ' + a.cat + (a.emp ? ' · ' + a.emp : '') + ' marked found.'); }
+  else { mark(a.no, 'ok', true); toast('Asset ' + a.no + ' \u00b7 ' + a.cat + (a.emp ? ' \u00b7 ' + a.emp : '') + ' marked found.'); }
   inp.value = '';
 });
 $('#findForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#findNo').value.trim(); if(v){ const a = findByCode(v); a ? openAsset(a.no) : toast('No asset matches "' + v + '".'); $('#findNo').value = ''; } });
@@ -1502,7 +1502,7 @@ $('#acctForm').addEventListener('submit', async e => {
   e.preventDefault(); const m = $('#acctMsg');
   if($('#pw_new').value.length < 6){ m.textContent = 'The new password needs at least 6 characters.'; return; }
   if($('#pw_new').value !== $('#pw_new2').value){ m.textContent = 'The two new passwords are not the same.'; return; }
-  m.textContent = 'Saving…';
+  m.textContent = 'Saving\u2026';
   try { const r = await Store.call('apiChangePassword', $('#pw_old').value, $('#pw_new').value); Store.setToken(r.token); account = r.user; $('#acct').close(); toast('Password changed.'); }
   catch(err){ m.textContent = err.message || 'Could not change the password.'; }
 });
@@ -1512,7 +1512,7 @@ $('#bulkForm').addEventListener('input', e => {
   if(e.target.id === 'b_emp'){ const k = empOf(clean(e.target.value)); if(k) $('#b_dept').value = k.dept || ''; }
   drawBulk();
 });
-$('#b_add').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); const m = findByCode($('#b_add').value) || bulkMatches()[0]; if(m) bulkAdd(m.no); else if($('#b_add').value.trim()) toast('No asset matches “' + $('#b_add').value.trim() + '”.'); } });
+$('#b_add').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); const m = findByCode($('#b_add').value) || bulkMatches()[0]; if(m) bulkAdd(m.no); else if($('#b_add').value.trim()) toast('No asset matches \u201c' + $('#b_add').value.trim() + '\u201d.'); } });
 window.addEventListener('hashchange', () => { route(); render.force = true; render(); });
 start();
 </script>
