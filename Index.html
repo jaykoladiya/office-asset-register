@@ -143,6 +143,18 @@ dialog::backdrop{background:rgba(10,14,22,.55)}
 .atts div{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 #toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:8px;z-index:50;max-width:calc(100vw - 32px);display:none;gap:12px;align-items:center}
 #toast .btn{color:var(--ink)}
+.cam{position:relative;background:#000;border-radius:10px;overflow:hidden;aspect-ratio:4/3;max-height:60vh}
+.cam video{width:100%;height:100%;object-fit:cover;display:block}
+.cam .aim{position:absolute;inset:18% 22%;border:3px solid rgba(255,255,255,.85);border-radius:14px;box-shadow:0 0 0 999px rgba(0,0,0,.25)}
+#scanDlg.nocam .cam{display:none}
+#scanDlg{width:min(560px,calc(100vw - 24px))}
+.lbgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:20px}
+.lbprev{background:var(--sunk);border:1px solid var(--line);border-radius:8px;padding:10px}
+.lbprev svg{width:100%;height:auto;display:block;box-shadow:0 2px 10px rgba(0,0,0,.15)}
+.seg.big2 button{padding:7px 14px;font-size:14px}
+.seg.big2 button.on[data-r="ok"]{background:var(--ok);color:#fff}
+.seg.big2 button.on[data-r="damaged"]{background:var(--warn);color:#fff}
+.seg.big2 button.on[data-r="missing"]{background:var(--bad);color:#fff}
 /* phone: bottom tab bar, tables become cards, full-screen forms, thumb-sized controls */
 @media (max-width:760px){
   .form{grid-template-columns:1fr}
@@ -182,6 +194,9 @@ dialog::backdrop{background:rgba(10,14,22,.55)}
   dialog:not(.small){width:100vw;max-width:100vw;height:100vh;height:100dvh;max-height:100vh;max-height:100dvh;margin:0;border:0;border-radius:0}
   .dh{padding:10px 12px} .db{padding:12px;gap:14px} .df{padding:10px 12px}
   .mlist{max-height:260px}
+  .lbgrid{grid-template-columns:1fr}
+  .cam{aspect-ratio:3/4}
+  .seg.big2{display:flex;flex:1 1 100%} .seg.big2 button{flex:1;padding:11px 4px}
   .tl li{grid-template-columns:82px 1fr}
 }
 @media (prefers-reduced-motion:no-preference){ .prog i,.hbar i{transition:width .3s} }
@@ -208,7 +223,8 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
     <a href="#dashboard" data-view="dashboard">Dashboard</a><a href="#assets" data-view="assets">Assets</a><a href="#people" data-view="people"><span class="lbl-l">Who has what</span><span class="lbl-s">People</span></a><a href="#audit" data-view="audit"><span class="lbl-l">Monthly audit</span><span class="lbl-s">Audit</span></a><a href="#masters" data-view="masters">Masters</a><a href="#users" data-view="users" id="tabUsers" hidden>Users</a>
   </nav>
   <div class="find">
-    <button class="btn primary" type="button" data-act="bulk" id="btnBulk">Assign / return</button>
+    <button class="btn primary" type="button" data-act="bulk" id="btnBulk"><span class="lbl-l">Assign / return</span><span class="lbl-s">Assign</span></button>
+    <button class="btn" type="button" data-act="scan" id="btnScan" title="Scan a label with the camera">Scan</button>
     <form class="bar" id="findForm">
       <label for="findNo" class="lbl-l">Find by Asset No</label>
       <input id="findNo" class="num" inputmode="numeric" placeholder="Asset No" autocomplete="off">
@@ -280,7 +296,7 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
       <div id="b_replRow" class="f"><label for="b_old">Old asset goes to</label><div class="bar"><select id="b_old"><option>In Stock</option><option>Under Repair</option><option>Discard</option><option>Lost</option></select><span class="note" id="b_replTxt"></span></div></div>
       <div>
         <label for="b_add" class="note">Add assets to this list</label>
-        <input id="b_add" class="num" style="width:100%;margin-top:4px" placeholder="Scan or type asset no, serial, category, make or holder. Enter adds the first match">
+        <div class="bar" style="margin-top:4px;flex-wrap:nowrap"><input id="b_add" class="num grow" placeholder="Scan or type asset no, serial, category, make or holder. Enter adds the first match"><button type="button" class="btn" data-act="scan">Scan</button></div>
         <div id="b_sugg"></div>
       </div>
       <div class="tablewrap" id="b_list"></div>
@@ -296,6 +312,44 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
     <div class="dh"><h2 id="askTitle"></h2></div>
     <div class="db"><input id="askVal" style="width:100%"><span class="note" id="askNote"></span></div>
     <div class="df"><button type="submit" class="btn primary">Save</button><button type="button" class="btn" data-act="askCancel">Cancel</button></div>
+  </form>
+</dialog>
+
+<dialog id="scanDlg" aria-labelledby="scanTitle">
+  <div class="dh"><h2 id="scanTitle">Scan a label</h2><button type="button" class="btn" data-act="closeScan">Close</button></div>
+  <div class="db">
+    <p class="note" id="scanMode" style="margin:0"></p>
+    <div class="cam"><video id="scanVideo" playsinline muted></video><div class="aim"></div></div>
+    <p id="scanState" class="note" style="margin:0"></p>
+    <ul class="tl" id="scanLog"></ul>
+    <div class="bar"><button type="button" class="btn" data-act="scanPhoto">Take a photo of the label instead</button></div>
+  </div>
+  <input type="file" id="scanPick" accept="image/*" capture="environment" hidden>
+</dialog>
+
+<dialog id="labels" aria-labelledby="labelsTitle">
+  <form id="labelsForm" autocomplete="off">
+    <div class="dh"><h2 id="labelsTitle">Print QR labels</h2><button type="button" class="btn" data-act="closeLabels">Close</button></div>
+    <div class="db">
+      <div class="lbgrid">
+        <div class="col">
+          <fieldset class="col" style="border:0;padding:0;margin:0"><legend class="note" style="margin-bottom:6px">Which assets</legend>
+            <label class="bar" style="gap:6px"><input type="radio" name="lbWhich" value="sel"> <span id="lbSelTxt">Ticked in the Assets list</span></label>
+            <label class="bar" style="gap:6px"><input type="radio" name="lbWhich" value="new"> <span id="lbNewTxt">Not printed yet</span></label>
+            <label class="bar" style="gap:6px"><input type="radio" name="lbWhich" value="shown"> <span id="lbShownTxt">Shown in the Assets list</span></label>
+            <label class="bar" style="gap:6px"><input type="radio" name="lbWhich" value="nos"> Asset numbers <input id="lbNos" class="num grow" placeholder="e.g. 1-24, 72, 80" aria-label="Asset numbers"></label>
+          </fieldset>
+          <div class="f"><label for="lbStart">Start at label</label><div class="bar"><input id="lbStart" type="number" min="1" max="24" value="1" style="width:80px"><span class="note">1 to 24, for a part-used sheet</span></div></div>
+          <div class="f"><label for="lbTitle">Top line</label><input id="lbTitle" placeholder="Company name, e.g. Property of ABC Pvt Ltd"></div>
+          <label class="bar" style="gap:6px"><input type="checkbox" id="lbBar"> Add a barcode line too, for USB barcode scanners</label>
+          <label class="bar" style="gap:6px"><input type="checkbox" id="lbOutline"> Test print: draw label borders, for plain paper</label>
+          <div class="f"><label>Printer adjust</label><div class="bar"><input id="lbDy" type="number" step="0.5" value="0" style="width:80px" aria-label="Move down in mm"><span class="note">mm down</span><input id="lbDx" type="number" step="0.5" value="0" style="width:80px" aria-label="Move right in mm"><span class="note">mm right</span></div></div>
+          <p class="note" style="margin:0">Sheet: A4, 3 × 8 labels of 70 × 37 mm. In the print window choose <b>Actual size</b> or <b>Scale 100%</b>, never "Fit to page".</p>
+        </div>
+        <div class="col"><span class="note" id="lbInfo"></span><div id="lbPreview" class="lbprev"></div></div>
+      </div>
+    </div>
+    <div class="df"><button type="submit" class="btn primary" id="lbGo">Make PDF</button><span class="note" id="lbMsg" style="align-self:center"></span></div>
   </form>
 </dialog>
 
@@ -385,6 +439,30 @@ function dbMsg(e){
   return 'Could not reach the register. Check your connection and try again.';
 }
 
+/* ---------- labels and scanning ---------- */
+let portalUrl = '';
+/* what a label holds: the portal link with ?asset=N (opens the asset from any phone camera), or ASSET:N */
+const qrText = a => portalUrl ? portalUrl + (portalUrl.includes('?') ? '&' : '?') + 'asset=' + a.no : 'ASSET:' + a.no;
+const barText = a => 'A' + a.no;
+/* turn anything a scanner or camera reads into an asset: a label QR, a label barcode, a plain number, a serial or old barcode */
+function findByCode(raw){
+  const v = String(raw || '').trim(); if(!v) return null;
+  const m = v.match(/[?&#]asset[=-](\d+)/i) || v.match(/^ASSET[:\-\s]?(\d+)$/i) || v.match(/^A-?(\d+)$/i) || v.match(/^#?(\d{1,7})$/);
+  if(m){ const a = S.assets.get(String(Number(m[1]))); if(a) return a; }
+  const l = v.toLowerCase();
+  return list().find(x => [x.serial, x.barcode].some(s => s && String(s).toLowerCase() === l)) || null;
+}
+const LIBS = {
+  jspdf: ['https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', () => window.jspdf],
+  qr: ['https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js', () => window.qrcode],
+  bar: ['https://cdnjs.cloudflare.com/ajax/libs/jsbarcode/3.11.6/JsBarcode.all.min.js', () => window.JsBarcode],
+  jsqr: ['https://cdnjs.cloudflare.com/ajax/libs/jsQR/1.4.0/jsQR.min.js', () => window.jsQR]
+};
+function lib(name){
+  const [src, ok] = LIBS[name]; if(ok()) return Promise.resolve(ok());
+  return lib[name] = lib[name] || new Promise((res, rej) => { const sc = document.createElement('script'); sc.src = src; sc.onload = () => res(ok()); sc.onerror = () => { lib[name] = null; rej(new Error('Could not load ' + name)); }; document.head.appendChild(sc); });
+}
+
 /* ---------- data stores: Claude page database, or Google Sheets through Apps Script ---------- */
 function claudeStore(){
   let db, user, files, downloads; const chains = {};
@@ -432,7 +510,7 @@ function gasStore(){
   });
   let onD, seq = 0;
   const w = p => { seq++; return p.finally(() => { seq++; }); };
-  const refresh = async () => { const s = seq, d = await call('apiGetAll'); if(s === seq) onD({assets: d.assets, audits: d.audits, masters: d.masters}); return d; };
+  const refresh = async () => { const s = seq, d = await call('apiGetAll'); if(d.url) portalUrl = d.url; if(s === seq) onD({assets: d.assets, audits: d.audits, masters: d.masters}); return d; };
   return {kind: 'gas', refresh, call, raw, setToken, token: () => token,
     async start(onData){
       onD = onData;
@@ -513,6 +591,9 @@ async function start(){
     }, e => { S.loaded = true; S.err = dbMsg(e); render(); });
     applyCaps(caps);
     schedule();
+    const want = n => { if(!n) return; const go = () => { const a = S.assets.get(String(n)); if(a) openAsset(a.no); else toast('No asset with number ' + n + '.'); }; S.assets.size ? go() : setTimeout(go, 1500); };
+    const hm = location.hash.match(/^#asset-(\d+)$/); if(hm){ route('dashboard'); want(hm[1]); }
+    try { if(Store.kind === 'gas' && google.script.url) google.script.url.getLocation(l => want(l && l.parameter && l.parameter.asset)); } catch(e){}
   } catch(e){ S.err = e.message || dbMsg(e); S.loaded = true; render(); }
 }
 /* show the change on screen at once, then save it */
@@ -520,8 +601,8 @@ function putAssets(arr, prog){
   arr.forEach(a => S.assets.set(String(a.no), a)); schedule();
   return Store.putAssets(arr, prog).catch(e => { toast(dbMsg(e)); if(Store.refresh) Store.refresh().catch(() => {}); throw e; });
 }
-function auditWrite(patch, create){
-  const ym = S.month, cur = S.audits.get(ym) || {};
+function auditWrite(patch, create, ym = S.month){
+  const cur = S.audits.get(ym) || {};
   const merged = create ? patch : {...cur, ...patch, checks: {...(cur.checks || {}), ...(patch.checks || {})}};
   S.audits.set(ym, merged); schedule();
   return Store.auditWrite(ym, patch, create).catch(e => { toast(dbMsg(e)); if(Store.refresh) Store.refresh().catch(() => {}); });
@@ -577,7 +658,7 @@ function mastersNow(){
   for(const [type, key] of Object.entries(MK)) if(type !== 'employees') out[type] = [...new Set([...(m[type] || []), ...all.map(a => a[key]).filter(Boolean)])].sort(cmp);
   const em = new Map((m.employees || []).map(e => [e.name, {...e}])), depts = {};
   all.forEach(a => { if(a.emp){ if(!em.has(a.emp)) em.set(a.emp, {name: a.emp, dept: '', active: true}); if(a.dept){ const d = depts[a.emp] = depts[a.emp] || {}; d[a.dept] = (d[a.dept] || 0) + 1; } } });
-  out.specs = {...(m.specs || {})};
+  out.specs = {...(m.specs || {})}; out.labels = {...(m.labels || {})};
   out.employees = [...em.values()].map(e => ({name: e.name, dept: e.dept || Object.entries(depts[e.name] || {}).sort((a, b) => b[1] - a[1]).map(x => x[0])[0] || '', active: e.active !== false})).sort((a, b) => cmp(a.name, b.name));
   return out;
 }
@@ -603,6 +684,7 @@ let pending = 0;
 function schedule(){ clearTimeout(pending); pending = setTimeout(render, 120); }
 function route(v){
   v = v || location.hash.replace('#', '');
+  if(/^asset-\d+$/.test(v)) v = S.view || 'dashboard';
   S.view = VIEWS.includes(v) && (v !== 'users' || isAdmin) ? v : 'dashboard';
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.view === S.view));
 }
@@ -730,9 +812,9 @@ function vAssets(){
     <select id="fStatus" aria-label="Status">${opts(STATUSES, S.fStatus, 'All statuses')}</select>
     <select id="fCat" aria-label="Category">${opts(M.categories, S.fCat, 'All categories')}</select>
     <select id="fDept" aria-label="Department">${opts(M.departments, S.fDept, 'All departments')}</select>
-    <div class="right">${canWrite ? '<button class="btn" data-act="importXls">Import Excel</button>' : ''}${canDownload ? '<button class="btn" data-act="exportAssets">Export CSV</button>' : ''}${canWrite ? '<button class="btn primary" data-act="newAsset">New asset</button>' : ''}</div>
+    <div class="right">${canWrite ? '<button class="btn" data-act="labels">Print labels</button><button class="btn" data-act="importXls">Import Excel</button>' : ''}${canDownload ? '<button class="btn" data-act="exportAssets">Export CSV</button>' : ''}${canWrite ? '<button class="btn primary" data-act="newAsset">New asset</button>' : ''}</div>
   </div>
-  <div id="vbody" class="vb">${S.sel.size && canWrite ? `<div class="bar selbar"><b>${S.sel.size} selected</b><button class="btn primary" data-act="bulkSel" data-a="assign">Assign or transfer</button><button class="btn" data-act="bulkSel" data-a="return">Return to stock</button><button class="btn" data-act="bulkSel" data-a="status">Change status</button><button class="btn" data-act="clearSel">Clear</button></div>`
+  <div id="vbody" class="vb">${S.sel.size && canWrite ? `<div class="bar selbar"><b>${S.sel.size} selected</b><button class="btn primary" data-act="bulkSel" data-a="assign">Assign or transfer</button><button class="btn" data-act="bulkSel" data-a="return">Return to stock</button><button class="btn" data-act="bulkSel" data-a="status">Change status</button><button class="btn" data-act="labels">Print labels</button><button class="btn" data-act="clearSel">Clear</button></div>`
     : `<div class="note">${rows.length} of ${S.assets.size} assets. Business cost of these: ${money(rows.reduce((t, a) => t + costOf(a), 0))}.${canWrite ? ' Tick assets to assign, return or change many at once.' : ''}</div>`}
   <div class="tablewrap"><table class="rt"><thead><tr>${canWrite ? `<th class="ck"><input type="checkbox" id="selAll"${allOn ? ' checked' : ''} aria-label="Select all shown"></th>` : ''}${th('no', 'Asset No')}${th('cat', 'Category')}<th>Make / Model</th>${th('serial', 'Serial No')}${th('status', 'Status')}${th('emp', 'Assigned to')}${th('dept', 'Department')}${th('pdate', 'Purchased')}${th('cost', 'Cost', 'r')}</tr></thead>
   <tbody>${rows.map(a => `<tr class="click" data-act="open" data-no="${a.no}">${canWrite ? `<td class="ck m1"><input type="checkbox" data-sel="${a.no}"${S.sel.has(String(a.no)) ? ' checked' : ''} aria-label="Select asset ${a.no}"></td>` : ''}<td class="num m2"><b>${a.no}</b></td><td class="m5 full">${esc(a.cat)}${a.desc ? `<div class="sub">${esc(a.desc)}</div>` : ''}${specLine(a) ? `<div class="sub">${esc(specLine(a))}</div>` : ''}</td><td class="m6">${esc([a.make, a.model].filter(Boolean).join(' '))}</td><td class="num m7" data-l="S/N">${esc(a.serial)}</td><td class="m3">${pill(a.status)}</td><td class="m8" data-l="With">${esc(a.emp)}</td><td class="m9">${esc(a.dept)}</td><td class="num mh">${dmy(a.pdate)}</td><td class="r num m4 end">${money(costOf(a))}</td></tr>`).join('') || '<tr><td colspan="10" class="note">No asset matches these filters.</td></tr>'}</tbody></table></div></div>`;
@@ -909,7 +991,7 @@ function vAudit(){
   const g = new Map(); rows.forEach(a => { const k = a.emp || ''; g.set(k, [...(g.get(k) || []), a]); });
   const groups = [...g.entries()].sort((a, b) => (a[0] === '') - (b[0] === '') || cmp(a[0], b[0]));
   const tools = `<div class="bar">
-    ${!closed && canWrite ? '<form id="scanForm" class="bar" style="flex:1 1 340px"><input id="scan" class="num grow" placeholder="Scan or type asset no / serial" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Quick check"><button class="btn">Mark found</button></form>' : ''}
+    ${!closed && canWrite ? '<form id="scanForm" class="bar" style="flex:1 1 340px"><input id="scan" class="num grow" placeholder="Scan or type asset no / serial" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="Quick check"><button class="btn">Mark found</button><button type="button" class="btn primary" data-act="scan">Scan with camera</button></form>' : ''}
     <input id="aq" class="grow" type="search" placeholder="Filter the list" value="${esc(S.aq)}" aria-label="Filter audit list">
     <select id="aDept" aria-label="Department">${opts(M.departments, S.aDept, 'All departments')}</select>
     <label class="bar" style="gap:5px"><input type="checkbox" id="aPending"${S.aPending ? ' checked' : ''}> Not checked only</label></div>`;
@@ -932,9 +1014,9 @@ function bulkCheck(upd, msg){
   auditWrite({checks: upd});
   toast(msg, 'Undo', () => { if(S.month === ym && (S.audits.get(ym) || {}).status === 'open') auditWrite({checks: prev}).then(() => toast('Undone.')); });
 }
-function mark(no, r, force){
-  const cur = ((S.audits.get(S.month) || {}).checks || {})[no] || {};
-  return auditWrite({checks: {[no]: {r: cur.r === r && !force ? '' : r, n: cur.n || '', by: me || '', at: today()}}});
+function mark(no, r, force, ym = S.month){
+  const cur = ((S.audits.get(ym) || {}).checks || {})[no] || {};
+  return auditWrite({checks: {[no]: {r: cur.r === r && !force ? '' : r, n: cur.n || '', by: me || '', at: today()}}}, false, ym);
 }
 
 /* ---------- asset dialog ---------- */
@@ -968,11 +1050,14 @@ function renderExtra(){
   const e = S.editing; if(!e) return;
   const a = S.assets.get(String(e.no)), att = (a && a.att) || [], log = (a && a.log) || [];
   const aud = [...S.audits.entries()].filter(([, au]) => au.checks && au.checks[e.no] && RES[au.checks[e.no].r]).sort((x, y) => y[0].localeCompare(x[0]));
-  $('#dlgExtra').innerHTML = `
+  const ym = openAuditMonth(), cc = ym && a && inScope(a) ? ((S.audits.get(ym).checks || {})[e.no] || {}) : null;
+  $('#dlgExtra').innerHTML = (cc && canWrite ? `<div class="card" style="grid-column:1/-1"><div class="bar"><h2 style="margin:0">${monthName(ym)} audit</h2>
+    <span class="seg big2" role="group" aria-label="Audit result">${Object.keys(RES).map(r => `<button type="button" data-act="dlgMark" data-ym="${ym}" data-no="${e.no}" data-r="${r}" class="${cc.r === r ? 'on' : ''}" aria-pressed="${cc.r === r}">${RES[r]}</button>`).join('')}</span>
+    ${cc.at ? `<span class="sub">${dmy(cc.at)} ${esc(who(cc.by))}</span>` : ''}</div></div>` : '') + `
   <div class="card"><h2>Attachments</h2>
     ${e.isNew ? '<p class="note" style="margin:0">Save the asset first, then add the bill, warranty card or photos.</p>' : `
     <div class="atts">${att.map((f, i) => `<div><a class="lnk" href="${esc(f.url || '/_blob/' + encodeURIComponent(f.id))}" target="_blank" rel="noopener">${esc(f.name)}</a><span class="sub">${Math.max(1, Math.round((f.size || 0) / 1024))} KB</span>${canUpload && canWrite ? `<button type="button" class="btn sm danger" data-act="delAtt" data-i="${i}">Delete</button>` : ''}</div>`).join('') || `<span class="note">${a && a.hadAtt ? 'The old system has a file for this asset. Upload it here to keep it with the record.' : 'No files yet.'}</span>`}</div>
-    ${canUpload && canWrite ? '<div class="bar" style="margin-top:10px"><button type="button" class="btn" data-act="pickFile">Upload attachments</button><span class="note">Bills, warranty cards, photos.</span></div>' : '<p class="note" style="margin:10px 0 0">Only editors of this page can upload files.</p>'}`}
+    ${canUpload && canWrite ? '<div class="bar" style="margin-top:10px"><button type="button" class="btn" data-act="pickFile">Upload attachments</button><button type="button" class="btn" data-act="labelOne">Print this label</button><span class="note">Bills, warranty cards, photos.</span></div>' : '<p class="note" style="margin:10px 0 0">Only editors of this page can upload files.</p>'}`}
   </div>
   <div class="card"><h2>History</h2>
     <ul class="tl">${[...log].reverse().map(l => `<li><time>${dmy(l.t)}</time><span>${esc(l.text)} <span class="sub">${esc(who(l.by))}</span></span></li>`).join('')}
@@ -1014,6 +1099,175 @@ async function uploadFiles(fl){
   if(!added.length) return;
   const cur = S.assets.get(String(e.no));
   putAssets([{...clone(cur), att: [...(cur.att || []), ...added], updatedAt: today()}]).then(() => toast(plural(added.length, 'file') + ' attached.')).catch(() => {});
+}
+
+/* ---------- QR label sheets (A4, 3 x 8 labels of 70 x 37 mm) ---------- */
+const SHEET = {cols: 3, rows: 8, w: 70, h: 37, left: 0, top: 0.5};
+const latin = t => String(t || '').replace(/[^\x20-\x7E -ÿ]/g, '').replace(/\s+/g, ' ').trim();
+function openAuditMonth(){ const ym = (S.audits.get(S.month) || {}).status === 'open' ? S.month : ymOf(new Date()); return (S.audits.get(ym) || {}).status === 'open' ? ym : null; }
+function parseNos(t){
+  const out = []; String(t).split(/[,\s]+/).forEach(p => { const m = p.match(/^(\d+)(?:-(\d+))?$/); if(!m) return; const a = +m[1], b = +(m[2] || m[1]); for(let i = Math.min(a, b); i <= Math.max(a, b) && out.length < 2000; i++) out.push(String(i)); });
+  return [...new Set(out)].filter(n => S.assets.has(n));
+}
+function labelPick(){
+  const w = (document.querySelector('input[name=lbWhich]:checked') || {}).value;
+  const nos = w === 'sel' ? [...S.sel] : w === 'new' ? list().filter(a => inScope(a) && !a.labelAt).map(a => String(a.no)) : w === 'shown' ? filtered().map(a => String(a.no)) : w === 'one' ? S.lbOne : parseNos($('#lbNos').value);
+  return (nos || []).map(n => S.assets.get(n)).filter(Boolean).sort((a, b) => a.no - b.no);
+}
+function labelOpts(){
+  const n = v => Number(v) || 0;
+  return {title: latin($('#lbTitle').value), bar: $('#lbBar').checked, outline: $('#lbOutline').checked, dx: n($('#lbDx').value), dy: n($('#lbDy').value), start: Math.min(24, Math.max(1, Math.round(n($('#lbStart').value) || 1)))};
+}
+function openLabels(only){
+  const L = M.labels || {};
+  S.lbOne = only || null;
+  const counts = {sel: S.sel.size, new: list().filter(a => inScope(a) && !a.labelAt).length, shown: filtered().length};
+  $('#lbSelTxt').textContent = `Ticked in the Assets list (${counts.sel})`;
+  $('#lbNewTxt').textContent = `Not printed yet (${counts.new})`;
+  $('#lbShownTxt').textContent = `Shown in the Assets list (${counts.shown})`;
+  document.querySelectorAll('input[name=lbWhich]').forEach(r => { r.closest('label').hidden = only ? r.value !== 'nos' : (r.value === 'sel' && !counts.sel); });
+  const pick = only ? 'nos' : counts.sel ? 'sel' : counts.new ? 'new' : 'shown';
+  document.querySelector(`input[name=lbWhich][value=${pick}]`).checked = true;
+  $('#lbNos').value = only ? only.join(', ') : '';
+  $('#lbTitle').value = L.title || ''; $('#lbBar').checked = !!L.bar; $('#lbOutline').checked = false;
+  $('#lbDx').value = L.dx || 0; $('#lbDy').value = L.dy || 0; $('#lbStart').value = 1; $('#lbMsg').textContent = '';
+  $('#labels').showModal(); drawLabelPreview();
+}
+/* one list of drawing steps, used for both the preview and the PDF, so what you see is what prints */
+function labelOps(assets, o, Q, B){
+  const pages = [], per = SHEET.cols * SHEET.rows; let slot = o.start - 1, ops = [];
+  const borders = () => { if(o.outline) for(let i = 0; i < per; i++){ const c = i % SHEET.cols, r = Math.floor(i / SHEET.cols); ops.push({t: 'rect', x: SHEET.left + c * SHEET.w + o.dx, y: SHEET.top + r * SHEET.h + o.dy, w: SHEET.w, h: SHEET.h, stroke: '#aaaaaa'}); } };
+  const flush = () => { pages.push(ops); ops = []; borders(); };
+  /* measure with Arial, which has the same widths as the PDF's Helvetica */
+  const fit = (t, pt, maxMm, bold) => { t = latin(t); if(textMm(t, pt, bold) <= maxMm) return t; while(t.length > 1 && textMm(t + '…', pt, bold) > maxMm) t = t.slice(0, -1); return t.trimEnd() + '…'; };
+  borders();
+  assets.forEach(a => {
+    if(slot >= per){ flush(); slot = 0; }
+    const c = slot % SHEET.cols, r = Math.floor(slot / SHEET.cols), x = SHEET.left + c * SHEET.w + o.dx, y = SHEET.top + r * SHEET.h + o.dy;
+    const q = Q(qrText(a)), size = 27, cell = size / q.n, qx = x + 3, qy = y + 5;
+    ops.push({t: 'qr', x: qx, y: qy, cell, rows: q.rows});
+    const rx = x + 32.5, rw = 34;
+    if(o.title) ops.push({t: 'text', x: rx, y: y + 3.6, s: 6.5, c: '#555555', str: fit(o.title, 6.5, rw)});
+    ops.push({t: 'text', x: rx, y: y + 6.6, s: 22, bold: 1, str: String(a.no)});
+    ops.push({t: 'text', x: rx, y: y + 16.2, s: 8.5, bold: 1, str: fit(a.cat, 8.5, rw, 1)});
+    ops.push({t: 'text', x: rx, y: y + 20, s: 7.5, str: fit([a.make, a.model].filter(Boolean).join(' '), 7.5, rw)});
+    if(a.serial) ops.push({t: 'text', x: rx, y: y + 23.4, s: 7, c: '#333333', str: fit('S/N ' + a.serial, 7, rw)});
+    if(o.bar && B) ops.push({t: 'img', x: rx + 1, y: y + 27.6, w: Math.min(rw - 1, B(barText(a)).w), h: 5.4, src: B(barText(a)).src});
+    else ops.push({t: 'text', x: rx, y: y + 29.6, s: 6, c: '#555555', str: 'Scan to open this asset'});
+    slot++;
+  });
+  if(ops.some(p => p.t !== 'rect')) pages.push(ops);
+  return pages;
+}
+const qrCache = new Map(), barCache = new Map();
+function textMm(t, pt, bold){ const c = textMm.c = textMm.c || document.createElement('canvas').getContext('2d'); c.font = (bold ? 'bold ' : '') + '100px Helvetica, Arial, "Liberation Sans", sans-serif'; return c.measureText(t).width / 100 * pt * 0.3528; }
+async function labelMakers(withBar){
+  const qrcode = await lib('qr'), JsBarcode = withBar ? await lib('bar') : null;
+  const Q = t => { if(qrCache.has(t)) return qrCache.get(t); const q = qrcode(0, 'M'); q.addData(t); q.make(); const n = q.getModuleCount(), rows = [];
+    for(let r = 0; r < n; r++){ const runs = []; let c = 0; while(c < n){ if(q.isDark(r, c)){ const s0 = c; while(c < n && q.isDark(r, c)) c++; runs.push([s0, c - s0]); } else c++; } rows.push(runs); }
+    const v = {n, rows}; qrCache.set(t, v); return v; };
+  const B = JsBarcode ? t => { if(barCache.has(t)) return barCache.get(t); const cv = document.createElement('canvas'); JsBarcode(cv, t, {format: 'CODE128', displayValue: false, margin: 0, width: 4, height: 80});
+    const v = {src: cv.toDataURL('image/png'), w: Math.max(14, cv.width / 4 * 0.33)}; barCache.set(t, v); return v; } : null;
+  return {Q, B};
+}
+async function drawLabelPreview(){
+  const box = $('#lbPreview'), assets = labelPick(), o = labelOpts(), sheets = Math.ceil((assets.length + o.start - 1) / 24);
+  $('#lbInfo').textContent = assets.length ? `${plural(assets.length, 'label')} on ${plural(sheets, 'sheet')}. Preview of the first sheet:` : 'No assets picked yet.';
+  $('#lbGo').disabled = !assets.length; $('#lbGo').textContent = assets.length ? `Make PDF (${plural(sheets, 'sheet')})` : 'Make PDF';
+  try {
+    const {Q, B} = await labelMakers(o.bar);
+    const page = labelOps(assets.slice(0, 24 - o.start + 1), {...o, outline: true}, Q, B)[0] || [];
+    const svg = ['<svg viewBox="0 0 210 297" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Preview of the first label sheet"><rect width="210" height="297" fill="#fff"/>'];
+    page.forEach(p => {
+      if(p.t === 'rect') svg.push(`<rect x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="2" fill="none" stroke="${p.stroke}" stroke-width=".25"/>`);
+      else if(p.t === 'qr'){ let d = ''; p.rows.forEach((runs, r) => runs.forEach(([c, l]) => { d += `M${(p.x + c * p.cell).toFixed(3)} ${(p.y + r * p.cell).toFixed(3)}h${(l * p.cell).toFixed(3)}v${p.cell.toFixed(3)}h-${(l * p.cell).toFixed(3)}z`; })); svg.push(`<path d="${d}" fill="#000"/>`); }
+      else if(p.t === 'img') svg.push(`<image href="${p.src}" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" preserveAspectRatio="none"/>`);
+      else svg.push(`<text x="${p.x}" y="${p.y + p.s * 0.3528 * 0.8}" font-family="Helvetica, Arial, sans-serif" font-size="${p.s * 0.3528}" font-weight="${p.bold ? 700 : 400}" fill="${p.c || '#000'}">${esc(p.str)}</text>`);
+    });
+    box.innerHTML = svg.join('') + '</svg>';
+  } catch(e){ box.innerHTML = '<p class="note">The label tools could not load. Check the internet connection and try again.</p>'; }
+}
+async function makeLabelPdf(){
+  const assets = labelPick(), o = labelOpts(); if(!assets.length) return;
+  $('#lbGo').disabled = true; $('#lbMsg').textContent = 'Making the PDF…';
+  try {
+    const [{jsPDF}, mk] = await Promise.all([lib('jspdf'), labelMakers(o.bar)]);
+    const doc = new jsPDF({unit: 'mm', format: 'a4', compress: true});
+    labelOps(assets, o, mk.Q, mk.B).forEach((page, i) => {
+      if(i) doc.addPage();
+      page.forEach(p => {
+        if(p.t === 'rect'){ doc.setDrawColor(p.stroke); doc.setLineWidth(.2); doc.roundedRect(p.x, p.y, p.w, p.h, 2, 2, 'S'); }
+        else if(p.t === 'qr'){ doc.setFillColor(0, 0, 0); p.rows.forEach((runs, r) => runs.forEach(([c, l]) => doc.rect(p.x + c * p.cell, p.y + r * p.cell, l * p.cell + .01, p.cell + .01, 'F'))); }
+        else if(p.t === 'img') doc.addImage(p.src, 'PNG', p.x, p.y, p.w, p.h);
+        else { doc.setFont('helvetica', p.bold ? 'bold' : 'normal'); doc.setFontSize(p.s); doc.setTextColor(p.c || '#000000'); doc.text(p.str, p.x, p.y, {baseline: 'top'}); }
+      });
+    });
+    const name = 'asset-labels-' + today() + '.pdf';
+    await Store.download(name, doc.output('blob'));
+    const L = {title: o.title, bar: o.bar, dx: o.dx, dy: o.dy};
+    if(canWrite && JSON.stringify(L) !== JSON.stringify({title: '', bar: false, dx: 0, dy: 0, ...(M.labels || {})}) ) saveMasters({...clone(M), labels: L});
+    if(canWrite && !o.outline){ const t = today(); putAssets(assets.filter(a => a.labelAt !== t).map(a => ({...clone(a), labelAt: t}))).catch(() => {}); }
+    $('#lbMsg').textContent = ''; $('#labels').close();
+    toast(plural(assets.length, 'label') + ' saved as ' + name + '. Print at Actual size / 100%.');
+  } catch(e){ $('#lbMsg').textContent = e && e.code === 'declined' ? '' : 'The PDF could not be made. Check the internet connection and try again.'; }
+  $('#lbGo').disabled = false;
+}
+
+/* ---------- camera scanner ---------- */
+const SC = {stream: null, timer: 0, last: '', lastAt: 0, det: null, canvas: null};
+function scanMode(){
+  if($('#bulk').open) return 'bulk';
+  if(S.view === 'audit' && canWrite && openAuditMonth() === S.month) return 'audit';
+  return 'open';
+}
+function beep(ok){ try { const c = beep.c = beep.c || new (window.AudioContext || window.webkitAudioContext)(); const o = c.createOscillator(), g = c.createGain(); o.frequency.value = ok ? 880 : 220; g.gain.value = .08; o.connect(g); g.connect(c.destination); o.start(); o.stop(c.currentTime + (ok ? .09 : .25)); } catch(e){} try { navigator.vibrate && navigator.vibrate(ok ? 40 : [80, 60, 80]); } catch(e){} }
+function scanLog(html){ const li = document.createElement('li'); li.innerHTML = html; $('#scanLog').prepend(li); while($('#scanLog').children.length > 6) $('#scanLog').lastChild.remove(); }
+function onCode(text){
+  const now = Date.now(); if(text === SC.last && now - SC.lastAt < 6000) { SC.lastAt = now; return; } SC.last = text; SC.lastAt = now;
+  const a = findByCode(text), mode = scanMode(), t = new Date().toTimeString().slice(0, 8);
+  if(!a){ beep(false); scanLog(`<time>${t}</time><span>No asset matches <span class="num">${esc(String(text).slice(0, 60))}</span></span>`); return; }
+  const name = `<b class="num">${a.no}</b> ${esc(a.cat)}${a.emp ? ' · ' + esc(a.emp) : ''}`;
+  if(mode === 'open'){ beep(true); $('#scanDlg').close(); openAsset(a.no); return; }
+  if(mode === 'bulk'){ beep(true); bulkAdd(a.no); scanLog(`<time>${t}</time><span>${name} added to the list</span>`); return; }
+  if(!inScope(a)){ beep(false); scanLog(`<time>${t}</time><span>${name} is ${esc(a.status)}, not part of the audit</span>`); return; }
+  const was = (((S.audits.get(S.month) || {}).checks || {})[a.no] || {}).r;
+  beep(true); if(was !== 'ok') mark(a.no, 'ok', true);
+  scanLog(`<time>${t}</time><span>${name} <span class="pill ok">${was === 'ok' ? 'Already found' : 'Found'}</span></span>`);
+}
+async function decodeFrom(src){
+  if('BarcodeDetector' in window){
+    try { SC.det = SC.det || new BarcodeDetector({formats: ['qr_code', 'code_128']}); const r = await SC.det.detect(src); if(r.length) return r[0].rawValue; return null; } catch(e){}
+  }
+  const jsQR = await lib('jsqr'); const w = src.videoWidth || src.width, h = src.videoHeight || src.height; if(!w || !h) return null;
+  const sc = Math.min(1, 900 / Math.max(w, h)), cv = SC.canvas = SC.canvas || document.createElement('canvas'); cv.width = Math.round(w * sc); cv.height = Math.round(h * sc);
+  const cx = cv.getContext('2d', {willReadFrequently: true}); cx.drawImage(src, 0, 0, cv.width, cv.height);
+  const r = jsQR(cx.getImageData(0, 0, cv.width, cv.height).data, cv.width, cv.height, {inversionAttempts: 'dontInvert'}); return r ? r.data : null;
+}
+async function openScanner(){
+  const mode = scanMode();
+  $('#scanMode').textContent = mode === 'audit' ? `Each label you scan is marked Found in the ${monthName(S.month)} audit. Keep scanning.` : mode === 'bulk' ? 'Each label you scan is added to the assign / return list.' : 'Scan a label to open that asset.';
+  $('#scanLog').innerHTML = ''; $('#scanState').textContent = 'Starting the camera…'; SC.last = '';
+  $('#scanDlg').showModal();
+  try {
+    if(!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw 0;
+    SC.stream = await navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: 'environment'}, width: {ideal: 1280}}, audio: false});
+    const v = $('#scanVideo'); v.srcObject = SC.stream; await v.play();
+    $('#scanState').textContent = 'Point the camera at the QR code on the label.';
+    const tick = async () => { if(!SC.stream) return; try { const t = await decodeFrom(v); if(t) onCode(t); } catch(e){} SC.timer = setTimeout(tick, 250); };
+    tick();
+  } catch(e){
+    stopScanner(); $('#scanDlg').classList.add('nocam');
+    $('#scanState').textContent = 'The camera is not available here. Take a photo of the label instead, or scan the QR code with your phone camera app.';
+  }
+}
+function stopScanner(){ clearTimeout(SC.timer); if(SC.stream){ SC.stream.getTracks().forEach(t => t.stop()); SC.stream = null; } const v = $('#scanVideo'); if(v) v.srcObject = null; }
+async function scanImageFile(f){
+  $('#scanState').textContent = 'Reading the photo…';
+  try {
+    const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
+    const t = await decodeFrom(img); URL.revokeObjectURL(img.src);
+    if(t){ $('#scanState').textContent = ''; SC.last = ''; onCode(t); } else { beep(false); $('#scanState').textContent = 'No QR code found in that photo. Hold the phone closer, keep the label flat and try again.'; }
+  } catch(e){ $('#scanState').textContent = 'That photo could not be read. Try again.'; }
 }
 
 /* ---------- import / export ---------- */
@@ -1126,6 +1380,13 @@ const ACT = {
       .then(() => toast('Asset ' + old.no + ' moved to stock and marked found.', 'Undo', () => putAssets([{...clone(old), updatedAt: today()}]).then(() => auditWrite({checks: {[old.no]: prev}})).then(() => toast('Undone.')))).catch(() => {});
   },
   audReplace: el => { const a = S.assets.get(el.dataset.no); openBulk({action: 'assign', emp: a.emp, replace: a.no, audit: true}); },
+  scan: () => openScanner(),
+  closeScan: () => $('#scanDlg').close(),
+  scanPhoto: () => $('#scanPick').click(),
+  dlgMark: el => { mark(el.dataset.no, el.dataset.r, false, el.dataset.ym).then(() => renderExtra()); },
+  labels: () => openLabels(),
+  labelOne: () => openLabels([String(S.editing.no)]),
+  closeLabels: () => $('#labels').close(),
   goAudit: el => { S.month = el.dataset.ym; go('audit'); },
   startAudit: () => auditWrite({status: 'open', startedAt: today(), startedBy: me || '', checks: {}}, true).then(() => toast(monthName(S.month) + ' audit started.')),
   closeAudit: el => { if(!twice(el, 'Press again to close the audit')) return; const s = auditStats(S.month);
@@ -1190,13 +1451,13 @@ $('#main').addEventListener('submit', e => {
   }
   if(e.target.id !== 'scanForm') return;
   const inp = $('#scan'), v = inp.value.trim(); if(!v) return;
-  const a = S.assets.get(v) || list().find(x => [x.serial, x.barcode].some(s => s && s.toLowerCase() === v.toLowerCase()));
+  const a = findByCode(v);
   if(!a) toast('No asset matches "' + v + '".');
   else if(!inScope(a)) toast('Asset ' + a.no + ' is ' + a.status + ' and is not part of the audit.');
   else { mark(a.no, 'ok', true); toast('Asset ' + a.no + ' · ' + a.cat + (a.emp ? ' · ' + a.emp : '') + ' marked found.'); }
   inp.value = '';
 });
-$('#findForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#findNo').value.trim(); if(v){ openAsset(v); $('#findNo').value = ''; } });
+$('#findForm').addEventListener('submit', e => { e.preventDefault(); const v = $('#findNo').value.trim(); if(v){ const a = findByCode(v); a ? openAsset(a.no) : toast('No asset matches "' + v + '".'); $('#findNo').value = ''; } });
 $('#assetForm').addEventListener('submit', e => { e.preventDefault(); saveAsset(false); });
 $('#assetForm').addEventListener('input', e => { if(['f_life', 'f_pdate', 'f_price', 'f_transport'].includes(e.target.id)) calc(); if(e.target.id === 'f_make') modelList(); });
 $('#assetForm').addEventListener('change', e => {
@@ -1210,6 +1471,10 @@ $('#xlsPick').addEventListener('change', e => { const f = e.target.files[0]; e.t
 $('#dlg').addEventListener('close', () => { S.editing = null; });
 $('#bulk').addEventListener('close', () => { S.bulk = null; });
 $('#ask').addEventListener('close', () => { if(ask.done) ask.done(null); });
+$('#scanDlg').addEventListener('close', () => { stopScanner(); $('#scanDlg').classList.remove('nocam'); });
+$('#scanPick').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if(f) scanImageFile(f); });
+$('#labelsForm').addEventListener('submit', e => { e.preventDefault(); makeLabelPdf(); });
+$('#labelsForm').addEventListener('input', e => { if(e.target.id === 'lbNos') document.querySelector('input[name=lbWhich][value=nos]').checked = true; clearTimeout(drawLabelPreview.t); drawLabelPreview.t = setTimeout(drawLabelPreview, 250); });
 $('#acctForm').addEventListener('submit', async e => {
   e.preventDefault(); const m = $('#acctMsg');
   if($('#pw_new').value.length < 6){ m.textContent = 'The new password needs at least 6 characters.'; return; }
@@ -1224,7 +1489,7 @@ $('#bulkForm').addEventListener('input', e => {
   if(e.target.id === 'b_emp'){ const k = empOf(clean(e.target.value)); if(k) $('#b_dept').value = k.dept || ''; }
   drawBulk();
 });
-$('#b_add').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); const m = bulkMatches()[0]; if(m) bulkAdd(m.no); else if($('#b_add').value.trim()) toast('No asset matches “' + $('#b_add').value.trim() + '”.'); } });
+$('#b_add').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); const m = findByCode($('#b_add').value) || bulkMatches()[0]; if(m) bulkAdd(m.no); else if($('#b_add').value.trim()) toast('No asset matches “' + $('#b_add').value.trim() + '”.'); } });
 window.addEventListener('hashchange', () => { route(); render.force = true; render(); });
 start();
 </script>

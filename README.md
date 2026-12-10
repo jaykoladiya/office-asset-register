@@ -16,6 +16,7 @@ It works on a computer and on a phone.
 - **Monthly audit.** Start an audit and walk desk to desk. Mark each asset Found, Damaged or Missing. Fix the register on the spot: replace an asset with a stock one, add one you find, or move one back to stock. Close the audit to get a report.
 - **History.** Every assignment, transfer, return and status change is logged with the date and who did it.
 - **Sign-in.** Each person has a username and password, with three roles: admin, staff and viewer.
+- **QR labels and scanning.** Print QR labels on A4 sticker sheets and stick them on assets. Scan a label with the phone camera to open the asset, mark it Found during an audit, or add it to an assign list.
 - **Import and export.** Import assets from Excel or CSV. Export the register and each audit as CSV.
 
 | Audit from your phone | Assign many at once | Employee leaving | Asset details |
@@ -56,6 +57,24 @@ Nobody sees any data without signing in. Every request is checked on the server,
 - A sign-in lasts 30 days on that device, or until the person signs out.
 
 Anyone who can open the Google Sheet itself can still see all the data. Share the sheet only with people who should manage the system.
+
+## QR labels
+
+Labels are made for A4 sheets of 24 stickers, 3 across and 8 down, each 70 × 37 mm.
+
+1. In **Assets**, press **Print labels** (or tick some assets first). Choose which assets, the label to start at on a part-used sheet, and a top line such as your company name.
+2. Press **Make PDF** and print it with **Actual size** or **Scale 100%**. Never use "Fit to page".
+3. First time: tick **Test print** and print one page on plain paper. Hold it against a sticker sheet. If the labels are off, set **Printer adjust** in millimetres; it is remembered.
+
+Each label has a QR code holding the portal link for that asset, so any phone camera opens the asset straight away. Tick **Add a barcode line** for USB barcode scanners as well.
+
+In the portal, the **Scan** button uses the camera:
+
+- On the **Monthly audit** screen, every label you scan is marked Found. Keep scanning, desk to desk.
+- In **Assign / return**, every label you scan is added to the list.
+- Anywhere else, a scan opens the asset.
+
+If the camera cannot start, take a photo of the label instead. USB barcode scanners also work in the Asset No box, the audit box and the assign list.
 
 ## Importing your own list
 

@@ -5,14 +5,14 @@
  * The sheet tabs are created automatically the first time the portal opens.
  */
 var TABS = {
-  Assets: ['Asset No', 'Vendor', 'Purchase Date', 'Life (months)', 'Depreciable Date', 'Purchase Price', 'Transport / Install', 'Category', 'Department', 'Employee', 'Status', 'Description', 'Make', 'Model', 'Serial No', 'Barcode', 'Remark', 'Updated On', 'Old Attachment', 'Attachments (do not edit)', 'History (do not edit)', 'Details (do not edit)'],
+  Assets: ['Asset No', 'Vendor', 'Purchase Date', 'Life (months)', 'Depreciable Date', 'Purchase Price', 'Transport / Install', 'Category', 'Department', 'Employee', 'Status', 'Description', 'Make', 'Model', 'Serial No', 'Barcode', 'Remark', 'Updated On', 'Old Attachment', 'Attachments (do not edit)', 'History (do not edit)', 'Details (do not edit)', 'Label Printed'],
   Movements: ['Date', 'Asset No', 'Movement', 'By'],
   Audits: ['Month', 'Status', 'Started On', 'Started By', 'Closed On', 'Closed By', 'Total', 'Found', 'Damaged', 'Missing', 'Not Checked'],
   AuditChecks: ['Month', 'Asset No', 'Result', 'Note', 'Checked On', 'Checked By'],
   Masters: ['Type', 'Name', 'Department', 'Active', 'Detail Fields'],
   Users: ['Username', 'Name', 'Role (admin / staff / viewer)', 'Active', 'New Password (type here to set)', 'Password Hash (do not edit)', 'Salt (do not edit)', 'Last Login']
 };
-var AKEYS = ['no', 'vendor', 'pdate', 'life', 'ddate', 'price', 'transport', 'cat', 'dept', 'emp', 'status', 'desc', 'make', 'model', 'serial', 'barcode', 'remark', 'updatedAt', 'hadAtt', 'att', 'log', 'specs'];
+var AKEYS = ['no', 'vendor', 'pdate', 'life', 'ddate', 'price', 'transport', 'cat', 'dept', 'emp', 'status', 'desc', 'make', 'model', 'serial', 'barcode', 'remark', 'updatedAt', 'hadAtt', 'att', 'log', 'specs', 'labelAt'];
 var MTYPES = {employees: 'Employee', departments: 'Department', categories: 'Category', vendors: 'Vendor', makes: 'Make'};
 
 function doGet() {
@@ -100,10 +100,12 @@ function apiGetAll(token) {
       if (!r[1]) return;
       if (r[0] === 'Employee') masters.employees.push({name: r[1], dept: r[2], active: r[3] !== 'no'});
       else Object.keys(MTYPES).forEach(function (k) { if (MTYPES[k] === r[0]) masters[k].push(r[1]); });
+      if (r[0] === 'Setting' && r[1] === 'labels') masters.labels = json_(r[4], {});
       if (r[0] === 'Category' && r[4]) masters.specs[r[1]] = r[4] === '(none)' ? [] : r[4].split(',').map(function (x) { return x.trim(); }).filter(String);
     });
   }
-  return JSON.stringify({me: user.name, user: user, assets: assets, audits: audits, masters: masters});
+  var url = ''; try { url = ScriptApp.getService().getUrl() || ''; } catch (e) {}
+  return JSON.stringify({me: user.name, user: user, url: url, assets: assets, audits: audits, masters: masters});
 }
 
 function apiSaveAssets(token, json) {
@@ -170,6 +172,7 @@ function apiSaveMasters(token, json) {
   (m.employees || []).forEach(function (e) { rows.push(['Employee', text_(e.name), text_(e.dept), e.active === false ? 'no' : 'yes', '']); });
   var specs = m.specs || {};
   ['departments', 'categories', 'vendors', 'makes'].forEach(function (k) { (m[k] || []).forEach(function (v) { var f = k === 'categories' ? specs[v] : null; rows.push([MTYPES[k], text_(v), '', 'yes', f ? (f.length ? f.join(', ') : '(none)') : '']); }); });
+  if (m.labels) rows.push(['Setting', 'labels', '', 'yes', JSON.stringify(m.labels)]);
   return locked_(function () { write_('Masters', rows); return JSON.stringify({ok: true}); });
 }
 
