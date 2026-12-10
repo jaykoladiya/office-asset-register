@@ -373,7 +373,21 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
 <div id="toast" role="status"></div>
 
 <script>
+/* runs even if the main script below fails to start */
+window.__boot = {step: 'starting the page', t0: Date.now()};
+window.__fail = function(msg){
+  var m = document.getElementById('main'); if(!m || document.getElementById('bootErr')) return;
+  var d = document.createElement('div'); d.id = 'bootErr'; d.className = 'banner bad';
+  d.innerHTML = '<p><b>The portal could not load.</b> <span id="bootMsg"></span><br>Press F5 to try again. If it keeps happening, send a screenshot of this box.</p>';
+  m.prepend(d); document.getElementById('bootMsg').textContent = msg;
+};
+window.addEventListener('error', function(e){ window.__fail('Page error: ' + (e.message || 'unknown') + (e.lineno ? ' (line ' + e.lineno + ')' : '') + '. Step: ' + window.__boot.step + '.'); });
+window.addEventListener('unhandledrejection', function(e){ var r = e.reason || {}; window.__fail('Error: ' + (r.message || r) + '. Step: ' + window.__boot.step + '.'); });
+setTimeout(function(){ if(!window.__boot.started) window.__fail('The page script did not start.'); }, 12000);
+</script>
+<script>
 'use strict';
+window.__boot.started = true;
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const STATUSES = ['In Service', 'In Stock', 'Under Repair', 'Discard', 'Lost'];
@@ -501,7 +515,13 @@ function claudeStore(){
 function gasStore(){
   let token = ''; try { token = localStorage.getItem('assetPortalToken') || ''; } catch(e){}
   const setToken = t => { token = t || ''; try { t ? localStorage.setItem('assetPortalToken', t) : localStorage.removeItem('assetPortalToken'); } catch(e){} };
-  const raw = (fn, ...a) => new Promise((res, rej) => google.script.run.withSuccessHandler(r => res(r ? JSON.parse(r) : null)).withFailureHandler(e => rej({code: 'gas', message: String((e && e.message) || e).replace(/^(Exception|Error):\s*/, '')}))[fn](...a));
+  const raw = (fn, ...a) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej({code: 'gas', message: 'Google did not answer ' + fn + ' within 60 seconds.'}), 60000);
+    const run = google.script.run.withSuccessHandler(r => { clearTimeout(t); try { res(r ? JSON.parse(r) : null); } catch(e){ rej({code: 'gas', message: fn + ' sent back something unreadable.'}); } })
+      .withFailureHandler(e => { clearTimeout(t); rej({code: 'gas', message: String((e && e.message) || e).replace(/^(Exception|Error):\s*/, '')}); });
+    if(typeof run[fn] !== 'function'){ clearTimeout(t); return rej({code: 'gas', message: 'The server script has no ' + fn + '. Paste the latest Code.gs into Apps Script and deploy a new version.'}); }
+    run[fn](...a);
+  });
   let relogin = null;
   const call = (fn, ...a) => raw(fn, token, ...a).catch(e => {
     if(!/AUTH:/.test(e.message)) throw e;
@@ -514,13 +534,16 @@ function gasStore(){
   return {kind: 'gas', refresh, call, raw, setToken, token: () => token,
     async start(onData){
       onD = onData;
+      window.__boot.step = 'checking sign-in';
       let st = await raw('apiAuthStatus', token);
       while(!st.user){
         const r = await authGate(st.ready ? 'login' : 'setup');
         if(r.token){ setToken(r.token); st = {ready: true, user: r.user}; } else st = await raw('apiAuthStatus', token);
       }
       account = st.user;
+      window.__boot.step = 'loading assets from the sheet';
       await refresh();
+      window.__boot.step = 'showing the register';
       setInterval(() => { if(!document.hidden && !S.locked) refresh().catch(() => {}); }, 25000);
       return capsFor(account);
     },
@@ -594,7 +617,7 @@ async function start(){
     const want = n => { if(!n) return; const go = () => { const a = S.assets.get(String(n)); if(a) openAsset(a.no); else toast('No asset with number ' + n + '.'); }; S.assets.size ? go() : setTimeout(go, 1500); };
     const hm = location.hash.match(/^#asset-(\d+)$/); if(hm){ route('dashboard'); want(hm[1]); }
     try { if(Store.kind === 'gas' && google.script.url) google.script.url.getLocation(l => want(l && l.parameter && l.parameter.asset)); } catch(e){}
-  } catch(e){ S.err = e.message || dbMsg(e); S.loaded = true; render(); }
+  } catch(e){ S.err = (e && e.message) || dbMsg(e); S.err += ' (step: ' + window.__boot.step + ')'; S.loaded = true; render(); }
 }
 /* show the change on screen at once, then save it */
 function putAssets(arr, prog){
@@ -700,8 +723,8 @@ function render(){
   let h = '';
   if(S.err) h += `<div class="banner bad"><p>${esc(S.err)}</p></div>`;
   if(S.slow) h += `<div class="banner warn"><p>The register is taking long to answer. What you see may be out of date.</p></div>`;
-  if(!S.loaded) h += '<p class="note">Loading the asset register…</p>';
-  else if(!S.assets.size || S.importing) h += emptyState();
+  if(!S.loaded) h += `<p class="note">Loading the asset register… <span class="sub">${esc((window.__boot || {}).step || '')}</span></p>`;
+  else if((!S.assets.size && !S.err) || S.importing) h += emptyState();
   if(S.loaded && (S.assets.size || S.view === 'masters' || S.view === 'users')) h += VIEWFN[S.view]();
   main.innerHTML = h;
   if(keep){ const el = document.getElementById(keep.id); if(el){ el.focus(); try { el.setSelectionRange(keep.s, keep.s); } catch(e){} } }
