@@ -344,7 +344,14 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
           <label class="bar" style="gap:6px"><input type="checkbox" id="lbBar"> Add a barcode line too, for USB barcode scanners</label>
           <label class="bar" style="gap:6px"><input type="checkbox" id="lbOutline"> Test print: draw label borders, for plain paper</label>
           <div class="f"><label>Printer adjust</label><div class="bar"><input id="lbDy" type="number" step="0.5" value="0" style="width:80px" aria-label="Move down in mm"><span class="note">mm down</span><input id="lbDx" type="number" step="0.5" value="0" style="width:80px" aria-label="Move right in mm"><span class="note">mm right</span></div></div>
-          <p class="note" style="margin:0">Sheet: A4, 3 &#xd7; 8 labels of 70 &#xd7; 37 mm. In the print window choose <b>Actual size</b> or <b>Scale 100%</b>, never "Fit to page".</p>
+          <fieldset class="col" style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:0"><legend class="note">Sticker sheet (A4, 3 across, 8 down)</legend>
+            <div class="bar"><label class="note" for="lbTop">Top margin</label><input id="lbTop" type="number" step="0.5" min="0" style="width:72px"><span class="note">mm</span>
+              <label class="note" for="lbSide">Side margin</label><input id="lbSide" type="number" step="0.5" min="0" style="width:72px"><span class="note">mm</span></div>
+            <div class="bar"><label class="note" for="lbGx">Gap between columns</label><input id="lbGx" type="number" step="0.5" min="0" style="width:72px"><span class="note">mm</span>
+              <label class="note" for="lbGy">Gap between rows</label><input id="lbGy" type="number" step="0.5" min="0" style="width:72px"><span class="note">mm</span></div>
+            <span class="note" id="lbSize"></span>
+          </fieldset>
+          <p class="note" style="margin:0">In the print window choose <b>Actual size</b> or <b>Scale 100%</b>, never "Fit to page".</p>
         </div>
         <div class="col"><span class="note" id="lbInfo"></span><div id="lbPreview" class="lbprev"></div></div>
       </div>
@@ -1125,7 +1132,12 @@ async function uploadFiles(fl){
 }
 
 /* ---------- QR label sheets (A4, 3 x 8 labels of 70 x 37 mm) ---------- */
-const SHEET = {cols: 3, rows: 8, w: 70, h: 37, left: 0, top: 0.5};
+/* the sheet Jay measured: 12 mm top, 7 mm sides, 3 mm between columns; labels fill the rest */
+const SHEET_DEFAULT = {top: 12, side: 7, gx: 3, gy: 0};
+function sheetGeo(o){
+  const cols = 3, rows = 8, top = o.top, side = o.side, gx = o.gx, gy = o.gy;
+  return {cols, rows, top, left: side, gx, gy, w: (210 - 2 * side - (cols - 1) * gx) / cols, h: (297 - 2 * top - (rows - 1) * gy) / rows};
+}
 const latin = t => String(t || '').replace(/[^\x20-\x7E\u00a0-\u00ff]/g, '').replace(/\s+/g, ' ').trim();
 function openAuditMonth(){ const ym = (S.audits.get(S.month) || {}).status === 'open' ? S.month : ymOf(new Date()); return (S.audits.get(ym) || {}).status === 'open' ? ym : null; }
 function parseNos(t){
@@ -1139,7 +1151,9 @@ function labelPick(){
 }
 function labelOpts(){
   const n = v => Number(v) || 0;
-  return {title: latin($('#lbTitle').value), bar: $('#lbBar').checked, outline: $('#lbOutline').checked, dx: n($('#lbDx').value), dy: n($('#lbDy').value), start: Math.min(24, Math.max(1, Math.round(n($('#lbStart').value) || 1)))};
+  const num = (id, d) => { const v = $(id).value; return v === '' || !(Number(v) >= 0) ? d : Number(v); };
+  return {top: num('#lbTop', SHEET_DEFAULT.top), side: num('#lbSide', SHEET_DEFAULT.side), gx: num('#lbGx', SHEET_DEFAULT.gx), gy: num('#lbGy', SHEET_DEFAULT.gy),
+    title: latin($('#lbTitle').value), bar: $('#lbBar').checked, outline: $('#lbOutline').checked, dx: n($('#lbDx').value), dy: n($('#lbDy').value), start: Math.min(24, Math.max(1, Math.round(n($('#lbStart').value) || 1)))};
 }
 function openLabels(only){
   const L = M.labels || {};
@@ -1153,30 +1167,32 @@ function openLabels(only){
   document.querySelector(`input[name=lbWhich][value=${pick}]`).checked = true;
   $('#lbNos').value = only ? only.join(', ') : '';
   $('#lbTitle').value = L.title || ''; $('#lbBar').checked = !!L.bar; $('#lbOutline').checked = false;
-  $('#lbDx').value = L.dx || 0; $('#lbDy').value = L.dy || 0; $('#lbStart').value = 1; $('#lbMsg').textContent = '';
+  $('#lbDx').value = L.dx || 0; $('#lbDy').value = L.dy || 0;
+  ['top', 'side', 'gx', 'gy'].forEach(k => { $('#lb' + k[0].toUpperCase() + k.slice(1)).value = L[k] ?? SHEET_DEFAULT[k]; }); $('#lbStart').value = 1; $('#lbMsg').textContent = '';
   $('#labels').showModal(); drawLabelPreview();
 }
 /* one list of drawing steps, used for both the preview and the PDF, so what you see is what prints */
 function labelOps(assets, o, Q, B){
-  const pages = [], per = SHEET.cols * SHEET.rows; let slot = o.start - 1, ops = [];
-  const borders = () => { if(o.outline) for(let i = 0; i < per; i++){ const c = i % SHEET.cols, r = Math.floor(i / SHEET.cols); ops.push({t: 'rect', x: SHEET.left + c * SHEET.w + o.dx, y: SHEET.top + r * SHEET.h + o.dy, w: SHEET.w, h: SHEET.h, stroke: '#aaaaaa'}); } };
+  const G = sheetGeo(o), pages = [], per = G.cols * G.rows; let slot = o.start - 1, ops = [];
+  const at = i => ({x: G.left + (i % G.cols) * (G.w + G.gx) + o.dx, y: G.top + Math.floor(i / G.cols) * (G.h + G.gy) + o.dy});
+  const borders = () => { if(o.outline) for(let i = 0; i < per; i++){ const p = at(i); ops.push({t: 'rect', x: p.x, y: p.y, w: G.w, h: G.h, stroke: '#aaaaaa'}); } };
   const flush = () => { pages.push(ops); ops = []; borders(); };
   /* measure with Arial, which has the same widths as the PDF's Helvetica */
   const fit = (t, pt, maxMm, bold) => { t = latin(t); if(textMm(t, pt, bold) <= maxMm) return t; while(t.length > 1 && textMm(t + '\u2026', pt, bold) > maxMm) t = t.slice(0, -1); return t.trimEnd() + '\u2026'; };
   borders();
   assets.forEach(a => {
     if(slot >= per){ flush(); slot = 0; }
-    const c = slot % SHEET.cols, r = Math.floor(slot / SHEET.cols), x = SHEET.left + c * SHEET.w + o.dx, y = SHEET.top + r * SHEET.h + o.dy;
-    const q = Q(qrText(a)), size = 27, cell = size / q.n, qx = x + 3, qy = y + 5;
+    const {x, y} = at(slot), k = Math.min(G.h / 37, (G.w - 2) / 68), f = pt => Math.max(5, pt * k);
+    const q = Q(qrText(a)), size = Math.min(G.h - 6, G.w * 0.4), cell = size / q.n, qx = x + 2.5, qy = y + (G.h - size) / 2;
     ops.push({t: 'qr', x: qx, y: qy, cell, rows: q.rows});
-    const rx = x + 32.5, rw = 34;
-    if(o.title) ops.push({t: 'text', x: rx, y: y + 3.6, s: 6.5, c: '#555555', str: fit(o.title, 6.5, rw)});
-    ops.push({t: 'text', x: rx, y: y + 6.6, s: 22, bold: 1, str: String(a.no)});
-    ops.push({t: 'text', x: rx, y: y + 16.2, s: 8.5, bold: 1, str: fit(a.cat, 8.5, rw, 1)});
-    ops.push({t: 'text', x: rx, y: y + 20, s: 7.5, str: fit([a.make, a.model].filter(Boolean).join(' '), 7.5, rw)});
-    if(a.serial) ops.push({t: 'text', x: rx, y: y + 23.4, s: 7, c: '#333333', str: fit('S/N ' + a.serial, 7, rw)});
-    if(o.bar && B) ops.push({t: 'img', x: rx + 1, y: y + 27.6, w: Math.min(rw - 1, B(barText(a)).w), h: 5.4, src: B(barText(a)).src});
-    else ops.push({t: 'text', x: rx, y: y + 29.6, s: 6, c: '#555555', str: 'Scan to open this asset'});
+    const rx = qx + size + 2.5, rw = x + G.w - 2 - rx, ty = v => y + v * (G.h / 37);
+    if(o.title) ops.push({t: 'text', x: rx, y: ty(3.4), s: f(6.5), c: '#555555', str: fit(o.title, f(6.5), rw)});
+    ops.push({t: 'text', x: rx, y: ty(6.4), s: f(22), bold: 1, str: fit(String(a.no), f(22), rw, 1)});
+    ops.push({t: 'text', x: rx, y: ty(16), s: f(8.5), bold: 1, str: fit(a.cat, f(8.5), rw, 1)});
+    ops.push({t: 'text', x: rx, y: ty(19.9), s: f(7.5), str: fit([a.make, a.model].filter(Boolean).join(' '), f(7.5), rw)});
+    if(a.serial) ops.push({t: 'text', x: rx, y: ty(23.4), s: f(7), c: '#333333', str: fit('S/N ' + a.serial, f(7), rw)});
+    if(o.bar && B) ops.push({t: 'img', x: rx + 0.5, y: ty(27.4), w: Math.min(rw - 0.5, B(barText(a)).w), h: 5.2 * G.h / 37, src: B(barText(a)).src});
+    else ops.push({t: 'text', x: rx, y: ty(29.6), s: f(6), c: '#555555', str: fit('Scan to open this asset', f(6), rw)});
     slot++;
   });
   if(ops.some(p => p.t !== 'rect')) pages.push(ops);
@@ -1194,7 +1210,9 @@ async function labelMakers(withBar){
   return {Q, B};
 }
 async function drawLabelPreview(){
-  const box = $('#lbPreview'), assets = labelPick(), o = labelOpts(), sheets = Math.ceil((assets.length + o.start - 1) / 24);
+  const box = $('#lbPreview'), assets = labelPick(), o = labelOpts(), sheets = Math.ceil((assets.length + o.start - 1) / 24), G = sheetGeo(o);
+  $('#lbSize').textContent = G.w >= 30 && G.h >= 20 ? `Each label works out at ${G.w.toFixed(1)} x ${G.h.toFixed(1)} mm.` : 'These margins leave no room for the labels. Check the numbers.';
+  if(G.w < 30 || G.h < 20){ $('#lbGo').disabled = true; box.innerHTML = ''; return; }
   $('#lbInfo').textContent = assets.length ? `${plural(assets.length, 'label')} on ${plural(sheets, 'sheet')}. Preview of the first sheet:` : 'No assets picked yet.';
   $('#lbGo').disabled = !assets.length; $('#lbGo').textContent = assets.length ? `Make PDF (${plural(sheets, 'sheet')})` : 'Make PDF';
   try {
@@ -1227,8 +1245,8 @@ async function makeLabelPdf(){
     });
     const name = 'asset-labels-' + today() + '.pdf';
     await Store.download(name, doc.output('blob'));
-    const L = {title: o.title, bar: o.bar, dx: o.dx, dy: o.dy};
-    if(canWrite && JSON.stringify(L) !== JSON.stringify({title: '', bar: false, dx: 0, dy: 0, ...(M.labels || {})}) ) saveMasters({...clone(M), labels: L});
+    const L = {title: o.title, bar: o.bar, dx: o.dx, dy: o.dy, top: o.top, side: o.side, gx: o.gx, gy: o.gy};
+    if(canWrite && JSON.stringify(L) !== JSON.stringify({title: '', bar: false, dx: 0, dy: 0, ...SHEET_DEFAULT, ...(M.labels || {})})) saveMasters({...clone(M), labels: L});
     if(canWrite && !o.outline){ const t = today(); putAssets(assets.filter(a => a.labelAt !== t).map(a => ({...clone(a), labelAt: t}))).catch(() => {}); }
     $('#lbMsg').textContent = ''; $('#labels').close();
     toast(plural(assets.length, 'label') + ' saved as ' + name + '. Print at Actual size / 100%.');
