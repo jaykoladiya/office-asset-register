@@ -60,7 +60,7 @@ Anyone who can open the Google Sheet itself can still see all the data. Share th
 
 ## QR labels
 
-Labels are made for A4 sheets of 24 stickers, 3 across and 8 down. The default layout is 68 × 34 mm stickers, 3 mm between columns and 12 mm from the top; 3 × 68 + 2 × 3 = 210 mm, so the stickers reach the paper edges. Nothing is printed within 4 mm of a sticker's left and right edges, which keeps it clear of the area most printers cannot print. Change the margins and gaps under **Sticker sheet** in the print window to match your pack; they are remembered.
+Labels are made for A4 sheets of 24 stickers, 3 across and 8 down. The default layout has a 12 mm top margin, 7 mm side margins and 3 mm between columns, so each label is about 63.3 × 34.1 mm. Change the margins and gaps under **Sticker sheet** in the print window to match your pack; they are remembered.
 
 1. In **Assets**, press **Print labels** (or tick some assets first). Choose which assets, the label to start at on a part-used sheet, and a top line such as your company name.
 2. Press **Make PDF** and print it with **Actual size** or **Scale 100%**. Never use "Fit to page".
