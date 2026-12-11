@@ -345,6 +345,8 @@ dialog.small{width:min(440px,calc(100vw - 24px))}
           <label class="bar" style="gap:6px"><input type="checkbox" id="lbOutline"> Test print: draw label borders, for plain paper</label>
           <div class="f"><label>Printer adjust</label><div class="bar"><input id="lbDy" type="number" step="0.5" value="0" style="width:80px" aria-label="Move down in mm"><span class="note">mm down</span><input id="lbDx" type="number" step="0.5" value="0" style="width:80px" aria-label="Move right in mm"><span class="note">mm right</span></div></div>
           <fieldset class="col" style="border:1px solid var(--line);border-radius:8px;padding:10px;margin:0"><legend class="note">Sticker sheet (A4, 3 across, 8 down)</legend>
+            <div class="bar"><label class="note" for="lbW">Sticker width</label><input id="lbW" type="number" step="0.5" min="20" style="width:72px"><span class="note">mm</span>
+              <label class="note" for="lbH">Sticker height</label><input id="lbH" type="number" step="0.5" min="15" style="width:72px"><span class="note">mm</span></div>
             <div class="bar"><label class="note" for="lbTop">Top margin</label><input id="lbTop" type="number" step="0.5" min="0" style="width:72px"><span class="note">mm</span>
               <label class="note" for="lbSide">Side margin</label><input id="lbSide" type="number" step="0.5" min="0" style="width:72px"><span class="note">mm</span></div>
             <div class="bar"><label class="note" for="lbGx">Gap between columns</label><input id="lbGx" type="number" step="0.5" min="0" style="width:72px"><span class="note">mm</span>
@@ -1132,11 +1134,13 @@ async function uploadFiles(fl){
 }
 
 /* ---------- QR label sheets (A4, 3 x 8 labels of 70 x 37 mm) ---------- */
-/* the sheet Jay measured: 12 mm top, 7 mm sides, 3 mm between columns; labels fill the rest */
-const SHEET_DEFAULT = {top: 12, side: 7, gx: 3, gy: 0};
+/* Jay's sheet: stickers 68 x 34 mm, 3 mm between columns, 12 mm from the top. 3 x 68 + 2 x 3 = 210, so they start at the paper's left edge. */
+const SHEET_DEFAULT = {w: 68, h: 34, top: 12, side: 0, gx: 3, gy: 0};
+const GEO_KEYS = ['w', 'h', 'top', 'side', 'gx', 'gy'];
 function sheetGeo(o){
-  const cols = 3, rows = 8, top = o.top, side = o.side, gx = o.gx, gy = o.gy;
-  return {cols, rows, top, left: side, gx, gy, w: (210 - 2 * side - (cols - 1) * gx) / cols, h: (297 - 2 * top - (rows - 1) * gy) / rows};
+  const cols = 3, rows = 8;
+  return {cols, rows, top: o.top, left: o.side, gx: o.gx, gy: o.gy, w: o.w, h: o.h,
+    right: 210 - o.side - cols * o.w - (cols - 1) * o.gx, bottom: 297 - o.top - rows * o.h - (rows - 1) * o.gy};
 }
 const latin = t => String(t || '').replace(/[^\x20-\x7E\u00a0-\u00ff]/g, '').replace(/\s+/g, ' ').trim();
 function openAuditMonth(){ const ym = (S.audits.get(S.month) || {}).status === 'open' ? S.month : ymOf(new Date()); return (S.audits.get(ym) || {}).status === 'open' ? ym : null; }
@@ -1152,7 +1156,7 @@ function labelPick(){
 function labelOpts(){
   const n = v => Number(v) || 0;
   const num = (id, d) => { const v = $(id).value; return v === '' || !(Number(v) >= 0) ? d : Number(v); };
-  return {top: num('#lbTop', SHEET_DEFAULT.top), side: num('#lbSide', SHEET_DEFAULT.side), gx: num('#lbGx', SHEET_DEFAULT.gx), gy: num('#lbGy', SHEET_DEFAULT.gy),
+  return {w: num('#lbW', SHEET_DEFAULT.w), h: num('#lbH', SHEET_DEFAULT.h), top: num('#lbTop', SHEET_DEFAULT.top), side: num('#lbSide', SHEET_DEFAULT.side), gx: num('#lbGx', SHEET_DEFAULT.gx), gy: num('#lbGy', SHEET_DEFAULT.gy),
     title: latin($('#lbTitle').value), bar: $('#lbBar').checked, outline: $('#lbOutline').checked, dx: n($('#lbDx').value), dy: n($('#lbDy').value), start: Math.min(24, Math.max(1, Math.round(n($('#lbStart').value) || 1)))};
 }
 function openLabels(only){
@@ -1168,7 +1172,8 @@ function openLabels(only){
   $('#lbNos').value = only ? only.join(', ') : '';
   $('#lbTitle').value = L.title || ''; $('#lbBar').checked = !!L.bar; $('#lbOutline').checked = false;
   $('#lbDx').value = L.dx || 0; $('#lbDy').value = L.dy || 0;
-  ['top', 'side', 'gx', 'gy'].forEach(k => { $('#lb' + k[0].toUpperCase() + k.slice(1)).value = L[k] ?? SHEET_DEFAULT[k]; }); $('#lbStart').value = 1; $('#lbMsg').textContent = '';
+  const g = L.w ? L : SHEET_DEFAULT; /* layouts saved before sticker sizes existed are replaced */
+  GEO_KEYS.forEach(k => { $('#lb' + k[0].toUpperCase() + k.slice(1)).value = g[k] ?? SHEET_DEFAULT[k]; }); $('#lbStart').value = 1; $('#lbMsg').textContent = '';
   $('#labels').showModal(); drawLabelPreview();
 }
 /* one list of drawing steps, used for both the preview and the PDF, so what you see is what prints */
@@ -1183,9 +1188,9 @@ function labelOps(assets, o, Q, B){
   assets.forEach(a => {
     if(slot >= per){ flush(); slot = 0; }
     const {x, y} = at(slot), k = Math.min(G.h / 37, (G.w - 2) / 68), f = pt => Math.max(5, pt * k);
-    const q = Q(qrText(a)), size = Math.min(G.h - 6, G.w * 0.4), cell = size / q.n, qx = x + 2.5, qy = y + (G.h - size) / 2;
+    const q = Q(qrText(a)), size = Math.min(G.h - 6, G.w * 0.4), cell = size / q.n, qx = x + 4, qy = y + (G.h - size) / 2;
     ops.push({t: 'qr', x: qx, y: qy, cell, rows: q.rows});
-    const rx = qx + size + 2.5, rw = x + G.w - 2 - rx, ty = v => y + v * (G.h / 37);
+    const rx = qx + size + 2.5, rw = x + G.w - 4 - rx, ty = v => y + v * (G.h / 37);
     if(o.title) ops.push({t: 'text', x: rx, y: ty(3.4), s: f(6.5), c: '#555555', str: fit(o.title, f(6.5), rw)});
     ops.push({t: 'text', x: rx, y: ty(6.4), s: f(22), bold: 1, str: fit(String(a.no), f(22), rw, 1)});
     ops.push({t: 'text', x: rx, y: ty(16), s: f(8.5), bold: 1, str: fit(a.cat, f(8.5), rw, 1)});
@@ -1211,8 +1216,10 @@ async function labelMakers(withBar){
 }
 async function drawLabelPreview(){
   const box = $('#lbPreview'), assets = labelPick(), o = labelOpts(), sheets = Math.ceil((assets.length + o.start - 1) / 24), G = sheetGeo(o);
-  $('#lbSize').textContent = G.w >= 30 && G.h >= 20 ? `Each label works out at ${G.w.toFixed(1)} x ${G.h.toFixed(1)} mm.` : 'These margins leave no room for the labels. Check the numbers.';
-  if(G.w < 30 || G.h < 20){ $('#lbGo').disabled = true; box.innerHTML = ''; return; }
+  const bad = G.w < 30 || G.h < 20 ? 'Stickers this small leave no room for a QR code.' : G.right < -0.5 ? `3 stickers of ${G.w} mm with these gaps are ${(-G.right).toFixed(1)} mm wider than A4. Check the width, side margin and gap.` : G.bottom < -0.5 ? `8 rows of ${G.h} mm with these gaps run ${(-G.bottom).toFixed(1)} mm past the bottom of A4. Check the height, top margin and gap.` : '';
+  $('#lbSize').textContent = bad || `That leaves ${G.right.toFixed(1)} mm on the right and ${G.bottom.toFixed(1)} mm at the bottom.`;
+  $('#lbSize').style.color = bad ? 'var(--bad)' : '';
+  if(bad){ $('#lbGo').disabled = true; box.innerHTML = ''; return; }
   $('#lbInfo').textContent = assets.length ? `${plural(assets.length, 'label')} on ${plural(sheets, 'sheet')}. Preview of the first sheet:` : 'No assets picked yet.';
   $('#lbGo').disabled = !assets.length; $('#lbGo').textContent = assets.length ? `Make PDF (${plural(sheets, 'sheet')})` : 'Make PDF';
   try {
@@ -1245,7 +1252,7 @@ async function makeLabelPdf(){
     });
     const name = 'asset-labels-' + today() + '.pdf';
     await Store.download(name, doc.output('blob'));
-    const L = {title: o.title, bar: o.bar, dx: o.dx, dy: o.dy, top: o.top, side: o.side, gx: o.gx, gy: o.gy};
+    const L = {title: o.title, bar: o.bar, dx: o.dx, dy: o.dy, w: o.w, h: o.h, top: o.top, side: o.side, gx: o.gx, gy: o.gy};
     if(canWrite && JSON.stringify(L) !== JSON.stringify({title: '', bar: false, dx: 0, dy: 0, ...SHEET_DEFAULT, ...(M.labels || {})})) saveMasters({...clone(M), labels: L});
     if(canWrite && !o.outline){ const t = today(); putAssets(assets.filter(a => a.labelAt !== t).map(a => ({...clone(a), labelAt: t}))).catch(() => {}); }
     $('#lbMsg').textContent = ''; $('#labels').close();
